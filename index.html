@@ -1,0 +1,4351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semicon Simulator · By Lee</title>
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    :root {
+      --bg:      #eef1f8;
+      --bg2:     #ffffff;
+      --bg3:     #e2e8f5;
+      --border:  #c8d4eb;
+      --accent:  #0088bb;
+      --accent2: #5533cc;
+      --hole:    #d63030;
+      --elec:    #0d8fc4;
+      --donor:   #c07800;
+      --accept:  #7733bb;
+      --ef:      #8a6000;
+      --text:    #1a2540;
+      --muted:   #6070a0;
+      --canvas-bg: #f0f4ff;
+    }
+
+    html, body { height:100%; background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(135deg,#e8eeff,#dde6f8);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+    }
+    .brand { display:flex; flex-direction:column; gap:2px; }
+    .brand-name {
+      font-size:1.3rem; font-weight:800; letter-spacing:.5px;
+      background: linear-gradient(90deg,var(--accent),var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      cursor: pointer; transition: opacity .15s;
+    }
+    .brand-name:hover { opacity: .75; }
+    .brand-sub { font-size:.78rem; color:var(--muted); }
+
+    nav { display:flex; gap:6px; flex-wrap:wrap; }
+    .nav-btn {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--muted); padding: 7px 14px; border-radius: 8px;
+      cursor: pointer; font-size: .8rem; transition: all .18s;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); background: #0088bb14; }
+    .nav-btn.active { border-color: var(--accent); color: var(--accent); background: #0088bb20; font-weight:600; }
+
+    /* ── LAYOUT ── */
+    .layout {
+      display: flex; flex-direction: column;
+      gap: 14px;
+      padding: 16px 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    .top-row {
+      display: grid;
+      grid-template-columns: 3fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .bottom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 2fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media(max-width:1024px){
+      .top-row    { grid-template-columns: 1fr; }
+      .bottom-row { grid-template-columns: 1fr 1fr; }
+      .layout { padding: 10px; }
+    }
+    @media(max-width:600px){
+      .bottom-row { grid-template-columns: 1fr; }
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .card-title {
+      font-size:.72rem; font-weight:700; text-transform:uppercase;
+      letter-spacing:1.2px; color:var(--accent); margin-bottom:10px;
+    }
+
+    /* ── CANVAS ── */
+    .canvas-wrap { position:relative; }
+    canvas { display:block; width:100%; border-radius:8px; background:var(--canvas-bg); }
+    #mosMainCanvas, #mosBandCanvas, #mosChargeCanvas,
+    #mosfetMainCanvas, #mosfetGraphCanvas, #mosfetPotCanvas { background: #f0f4ff; }
+
+    .legend {
+      display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px;
+    }
+    .leg-item { display:flex; align-items:center; gap:5px; font-size:.73rem; color:var(--muted); }
+    .leg-dot  { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+    .leg-sq   { width:9px; height:9px; border-radius:2px; flex-shrink:0; }
+
+    /* sliders */
+    .ctrl-group { margin-bottom:14px; }
+    .ctrl-label {
+      display:flex; justify-content:space-between;
+      font-size:.77rem; color:var(--muted); margin-bottom:5px;
+    }
+    .ctrl-val { color:var(--accent); font-family:monospace; font-size:.77rem; }
+    input[type=range] {
+      width:100%; appearance:none; height:3px;
+      background:var(--border); border-radius:2px; outline:none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      appearance:none; width:13px; height:13px; border-radius:50%;
+      background:var(--accent); cursor:pointer;
+      box-shadow:0 0 6px rgba(0,212,255,.5);
+    }
+
+    /* buttons */
+    .btn-row { display:flex; gap:8px; margin-top:14px; }
+    .btn {
+      flex:1; padding:9px; border:none; border-radius:8px;
+      cursor:pointer; font-size:.82rem; font-weight:600; transition:all .16s;
+    }
+    .btn-p  { background:var(--accent); color:#070a14; }
+    .btn-p:hover { background:#22e8ff; box-shadow:0 0 10px #00d4ff55; }
+    .btn-s  { background:var(--bg3); color:var(--muted); border:1px solid var(--border); }
+    .btn-s:hover { background:var(--border); color:var(--text); }
+
+    /* status dots */
+    .phase-dots { display:flex; gap:7px; margin-bottom:10px; }
+    .pdot {
+      width:8px; height:8px; border-radius:50%; background:var(--border); transition:all .3s;
+    }
+    .pdot.on { background:var(--accent); box-shadow:0 0 6px var(--accent); }
+
+    .status-text { font-size:.79rem; color:var(--muted); line-height:1.6; }
+    .hl { color:var(--accent); font-weight:600; }
+    .hl-h { color:var(--hole); font-weight:600; }
+    .hl-e { color:var(--elec); font-weight:600; }
+
+    /* equations */
+    .eq-block {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .eq-block:last-child { margin-bottom:0; }
+    .eq-head { font-size:.68rem; text-transform:uppercase; letter-spacing:.8px; color:#ff6b6b; margin-bottom:6px; }
+    .eq-formula { font-family:'Courier New',monospace; font-size:.83rem; color:var(--ef); line-height:1.7; }
+    .eq-val { font-size:.75rem; color:#6bffb0; margin-top:5px; font-family:monospace; line-height:1.5; }
+
+    /* ── INTRO OVERLAY ── */
+    #intro-overlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: linear-gradient(160deg, #ddeeff 0%, #eef0ff 50%, #f0eaff 100%);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      transition: opacity .5s ease;
+    }
+    #intro-overlay.fade-out {
+      opacity: 0; pointer-events: none;
+    }
+    .intro-title {
+      font-size: 2.8rem; font-weight: 900; letter-spacing: 1px; margin-bottom: 8px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .intro-sub {
+      font-size: .92rem; color: var(--muted); margin-bottom: 52px;
+    }
+
+    /* START button */
+    .start-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; border-radius: 60px;
+      padding: 18px 56px;
+      font-size: 1.15rem; font-weight: 800; letter-spacing: 2px; color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 28px #0088bb33;
+      transition: transform .18s, box-shadow .18s;
+    }
+    .start-btn:hover {
+      transform: translateY(-3px) scale(1.04);
+      box-shadow: 0 12px 36px #0088bb44;
+    }
+
+    /* Device grid (hidden initially) */
+    .device-grid {
+      display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;
+      transition: opacity .35s ease, transform .35s ease;
+    }
+    .device-grid.hidden {
+      opacity: 0; transform: translateY(18px); pointer-events: none;
+      position: absolute;
+    }
+    .device-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 36px;
+      width: 190px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      cursor: pointer;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      position: relative;
+      box-shadow: 0 2px 12px #0002;
+    }
+    .device-card:hover:not(.coming-soon) {
+      border-color: var(--accent);
+      transform: translateY(-5px);
+      box-shadow: 0 10px 32px #0088bb22;
+    }
+    .device-card.coming-soon {
+      opacity: .4; cursor: default;
+    }
+    .device-icon {
+      font-size: 2.4rem; line-height: 1;
+    }
+    .device-name {
+      font-size: 1.05rem; font-weight: 700; color: var(--text);
+    }
+    .device-desc {
+      font-size: .71rem; color: var(--muted); text-align: center; line-height: 1.5;
+    }
+    .soon-badge {
+      position: absolute; top: 11px; right: 13px;
+      font-size: .6rem; font-weight: 700; letter-spacing: .6px;
+      background: var(--bg3); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 2px 7px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── INTRO OVERLAY ── -->
+<div id="intro-overlay">
+  <div class="intro-title">⚛ Semicon Simulator</div>
+  <div class="intro-sub">Semiconductor Physics Simulation · By Lee</div>
+
+  <button id="start-btn" class="start-btn" onclick="expandDevices()">START</button>
+
+  <div id="device-grid" class="device-grid hidden" style="margin-top:0;">
+    <div class="device-card" onclick="selectDevice('pn')">
+      <div class="device-icon">🔵</div>
+      <div class="device-name">PN Diode</div>
+      <div class="device-desc">P–N Junction<br>Depletion · Band Diagram</div>
+    </div>
+    <div class="device-card" onclick="selectDevice('mosfet')">
+      <div class="device-icon">🟩</div>
+      <div class="device-name">MOSFET</div>
+      <div class="device-desc">MOS Capacitor<br>Depletion · Inversion</div>
+    </div>
+    <div class="device-card coming-soon">
+      <div class="soon-badge">SOON</div>
+      <div class="device-icon">🟧</div>
+      <div class="device-name">BJT</div>
+      <div class="device-desc">Bipolar Junction<br>Base · Collector · Emitter</div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="brand-name" onclick="goHome()">⚛ Semicon Simulator</div>
+    <div class="brand-sub">Semiconductor Physics Simulation · By Lee</div>
+  </div>
+  <nav>
+    <div id="pn-nav" style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="nav-btn active" onclick="gotoPhase(0)">① Minority Carrier</button>
+      <button class="nav-btn"        onclick="gotoPhase(1)">② Depletion Region</button>
+      <button class="nav-btn"        onclick="gotoPhase(2)">③ Equilibrium</button>
+    </div>
+    <div id="mos-nav" style="display:none;gap:6px;flex-wrap:wrap;">
+      <button class="nav-btn active" onclick="mosGotoPhase(0)">① Flat Band</button>
+      <button class="nav-btn"        onclick="mosGotoPhase(1)">② Depletion</button>
+      <button class="nav-btn"        onclick="mosGotoPhase(2)">③ Inversion</button>
+    </div>
+  </nav>
+</header>
+
+<div id="pn-sim"><div class="layout">
+  <!-- ── TOP ROW: Simulation (3fr) | Band Diagram (1fr) ── -->
+  <div class="top-row">
+    <div class="card">
+      <div class="card-title" id="mainTitle">P–N Junction — Before Contact</div>
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:var(--hole)"></div>Hole (h⁺)</div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--elec)"></div>Electron (e⁻)</div>
+        <div class="leg-item"><div class="leg-sq"  style="background:var(--donor);opacity:.7"></div>Donor ion N⁺_d</div>
+        <div class="leg-item"><div class="leg-sq"  style="background:var(--accept);opacity:.7"></div>Acceptor ion N⁻_a</div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="mainCanvas" height="360"></canvas>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <div class="card-title">Energy Band Diagram</div>
+        <canvas id="bandCanvas" height="210"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Minority Carrier Density  n(x) · p(x)</div>
+        <canvas id="concCanvas" height="160"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM ROW: Parameters | Status | Equations ── -->
+  <div class="bottom-row">
+    <!-- Parameters -->
+    <div class="card">
+      <div class="card-title">Parameters</div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>N<sub>a</sub> — Acceptor conc.</span>
+          <span class="ctrl-val" id="naDisplay">10¹⁶ cm⁻³</span>
+        </div>
+        <input type="range" id="naSlider" min="14" max="19" step="0.5" value="16" oninput="onSlider()">
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>N<sub>d</sub> — Donor conc.</span>
+          <span class="ctrl-val" id="ndDisplay">10¹⁶ cm⁻³</span>
+        </div>
+        <input type="range" id="ndSlider" min="14" max="19" step="0.5" value="16" oninput="onSlider()">
+      </div>
+
+      <div class="ctrl-group" style="margin-bottom:0">
+        <div class="ctrl-label">
+          <span>Temperature</span>
+          <span class="ctrl-val" id="tDisplay">300 K</span>
+        </div>
+        <input type="range" id="tSlider" min="200" max="500" step="10" value="300" oninput="onSlider()">
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-p" id="playBtn" onclick="togglePlay()">▶ Play</button>
+        <button class="btn btn-s" onclick="resetSim()">↺ Reset</button>
+      </div>
+
+      <button class="btn" id="applyVoltageBtn" onclick="showApplyVoltage()"
+        style="width:100%;margin-top:8px;background:linear-gradient(135deg,#e8eeff,#dde6f8);border:1px solid #b0bcd8;color:#1a2c5a;font-weight:600;font-size:13px;">
+        ⚡ Apply Voltage
+      </button>
+    </div>
+
+    <!-- Status -->
+    <div class="card">
+      <div class="card-title">Simulation State</div>
+      <div class="phase-dots">
+        <div class="pdot" id="pd0"></div>
+        <div class="pdot" id="pd1"></div>
+        <div class="pdot" id="pd2"></div>
+      </div>
+      <div class="status-text" id="statusText"></div>
+    </div>
+
+    <!-- Equations -->
+    <div class="card">
+      <div class="card-title">Key Equations</div>
+      <div id="eqPanel"></div>
+    </div>
+  </div>
+</div></div><!-- end pn-sim -->
+
+<!-- ══════════════════════════════════════════
+     PN DIODE — BIASED SIMULATION
+══════════════════════════════════════════ -->
+<div id="pn-bias-sim" style="display:none">
+<div style="padding:16px 24px;display:flex;flex-direction:column;gap:14px;max-width:1280px;margin:0 auto">
+
+  <!-- Back nav -->
+  <div style="display:flex;align-items:center;gap:10px">
+    <button onclick="showPnJunction()" style="padding:6px 14px;background:#eef1f8;border:1px solid #c8d4eb;border-radius:8px;color:#1a2540;font-size:13px;cursor:pointer;font-weight:600">
+      ← PN 접합 (Equilibrium)
+    </button>
+    <span style="font-size:16px;font-weight:700;color:#1a2540">PN Diode — 전압 인가 시뮬레이터</span>
+  </div>
+
+  <!-- Banner -->
+  <div id="pnBiasBanner" style="display:none"></div>
+
+  <!-- Main layout: sidebar + canvases -->
+  <div style="display:flex;gap:16px;align-items:flex-start">
+
+    <!-- Left sidebar: parameters -->
+    <div style="width:220px;flex-shrink:0;display:flex;flex-direction:column;gap:12px">
+
+      <div class="card">
+        <div class="card-title">PARAMETERS</div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>N<sub>a</sub></span>
+            <span class="ctrl-val" id="pbNaDisplay">10¹⁶ cm⁻³</span>
+          </div>
+          <input type="range" id="pbNaSlider" min="14" max="19" step="0.5" value="16" oninput="onPnBiasSlider()">
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>N<sub>d</sub></span>
+            <span class="ctrl-val" id="pbNdDisplay">10¹⁶ cm⁻³</span>
+          </div>
+          <input type="range" id="pbNdSlider" min="14" max="19" step="0.5" value="16" oninput="onPnBiasSlider()">
+        </div>
+
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>Temperature</span>
+            <span class="ctrl-val" id="pbTDisplay">300 K</span>
+          </div>
+          <input type="range" id="pbTSlider" min="200" max="500" step="10" value="300" oninput="onPnBiasSlider()">
+        </div>
+
+        <hr style="border:none;border-top:1.5px solid #c8d4eb;margin:10px 0">
+
+        <!-- Mode toggle -->
+        <div style="display:flex;gap:6px;margin-bottom:8px">
+          <button id="pbFwdModeBtn" onclick="setPnBiasMode('forward')"
+            style="flex:1;padding:5px 0;font-size:12px;font-weight:700;border-radius:6px;border:2px solid #cc4400;background:#fff0e8;color:#cc4400;cursor:pointer">
+            ▶ 순방향
+          </button>
+          <button id="pbRevModeBtn" onclick="setPnBiasMode('reverse')"
+            style="flex:1;padding:5px 0;font-size:12px;font-weight:700;border-radius:6px;border:1.5px solid #c8d4eb;background:#eef1f8;color:#556688;cursor:pointer">
+            ◀ 역방향
+          </button>
+        </div>
+
+        <!-- Forward bias ctrl -->
+        <div id="pbFwdCtrl" class="ctrl-group" style="margin-bottom:0">
+          <div class="ctrl-label">
+            <span style="font-weight:700">V<sub>F</sub> — Forward Bias</span>
+            <span class="ctrl-val" id="pbVFDisplay" style="font-weight:700;color:#cc3300">0.00 V</span>
+          </div>
+          <input type="range" id="pbVFSlider" min="0" max="0.75" step="0.01" value="0" oninput="onPnBiasSlider()">
+        </div>
+
+        <!-- Reverse bias ctrl (hidden by default) -->
+        <div id="pbRevCtrl" style="display:none">
+          <div class="ctrl-group" style="margin-bottom:4px">
+            <div class="ctrl-label">
+              <span style="font-weight:700">V<sub>R</sub> — Reverse Bias</span>
+              <span class="ctrl-val" id="pbVRDisplay" style="font-weight:700;color:#0044aa">0.00 V</span>
+            </div>
+            <input type="range" id="pbVRSlider" min="0" max="30" step="0.1" value="0" oninput="onPnBiasSlider()">
+          </div>
+          <div id="pbVBRInfo" style="font-size:10px;text-align:center;padding:3px 6px;border-radius:4px;background:#fff0f0;color:#990000;border:1px solid rgba(180,0,0,.2)">
+            VBR = -- V
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="pbStatusCard">
+        <div class="card-title">상태 요약</div>
+        <div id="pbStatusText" style="font-size:12px;line-height:1.7;color:#334455"></div>
+      </div>
+    </div>
+
+    <!-- Right: canvases -->
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+
+      <!-- Carrier animation (main canvas) -->
+      <div class="card" style="padding:10px 12px">
+        <div class="card-title" style="margin-bottom:6px">캐리어 이동 — Carrier Transport</div>
+        <div class="canvas-wrap" id="pbMainWrap">
+          <canvas id="pbMainCanvas" height="240" style="width:100%;display:block;border-radius:6px;background:#f0f4ff"></canvas>
+        </div>
+      </div>
+
+      <!-- Band + I-V row -->
+      <div style="display:flex;gap:12px">
+        <div class="card" style="flex:1;padding:10px 12px">
+          <div class="card-title" style="margin-bottom:4px">Energy Band Diagram</div>
+          <div class="canvas-wrap" id="pbBandWrap">
+            <canvas id="pbBandCanvas" height="200" style="width:100%;display:block;border-radius:6px;background:#f0f4ff"></canvas>
+          </div>
+        </div>
+        <div class="card" style="flex:1;padding:10px 12px">
+          <div class="card-title" style="margin-bottom:4px">I–V Characteristic</div>
+          <div class="canvas-wrap" id="pbIVWrap">
+            <canvas id="pbIVCanvas" height="200" style="width:100%;display:block;border-radius:6px;background:#f0f4ff"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end right -->
+  </div><!-- end main layout -->
+</div>
+</div><!-- end pn-bias-sim -->
+
+<!-- ══════════════════════════════════════════
+     MOS CAPACITOR SIMULATOR
+══════════════════════════════════════════ -->
+<div id="mosfet-sim" style="display:none">
+  <div class="layout">
+    <div class="top-row">
+      <div class="card">
+        <div class="card-title" id="mosTitle">MOS Capacitor — Flat Band</div>
+        <div class="legend">
+          <div class="leg-item"><div class="leg-dot" style="background:#d63030"></div>Hole (h⁺)</div>
+          <div class="leg-item"><div class="leg-dot" style="background:#4dc8ff"></div>Inversion e⁻</div>
+          <div class="leg-item"><div class="leg-sq"  style="background:#607888;opacity:.9"></div>Metal Gate</div>
+          <div class="leg-item"><div class="leg-sq"  style="background:#4ab8c8;opacity:.8"></div>SiO₂</div>
+          <div class="leg-item"><div class="leg-sq"  style="background:#5060c0;opacity:.5"></div>Depletion</div>
+        </div>
+        <div id="mosBanner" style="margin-bottom:6px;padding:6px 12px;border-radius:7px;font-size:12px;line-height:1.5;display:none;"></div>
+        <div class="canvas-wrap">
+          <canvas id="mosMainCanvas" height="360"></canvas>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="card">
+          <div class="card-title">Energy Band Diagram</div>
+          <canvas id="mosBandCanvas" height="210"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">Charge Density  ρ(x)</div>
+          <canvas id="mosChargeCanvas" height="160"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-row">
+      <div class="card">
+        <div class="card-title">Parameters</div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>V<sub>G</sub> — Gate Voltage</span>
+            <span class="ctrl-val" id="vgDisplay">0.00 V</span>
+          </div>
+          <input type="range" id="vgSlider" min="-3" max="6" step="0.05" value="0" oninput="onMosSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>N<sub>a</sub> — Substrate conc.</span>
+            <span class="ctrl-val" id="mosNaDisplay">10¹⁷ cm⁻³</span>
+          </div>
+          <input type="range" id="mosNaSlider" min="15" max="18" step="0.5" value="17" oninput="onMosSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>t<sub>ox</sub> — Oxide Thickness</span>
+            <span class="ctrl-val" id="toxDisplay">10 nm</span>
+          </div>
+          <input type="range" id="toxSlider" min="2" max="50" step="1" value="10" oninput="onMosSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>V<sub>FB</sub> — Flat-Band Voltage <span style="font-size:.7em;color:var(--muted)">(adjusts V<sub>T</sub>)</span></span>
+            <span class="ctrl-val" id="vfbDisplay">0.00 V</span>
+          </div>
+          <input type="range" id="vfbSlider" min="-2" max="2" step="0.05" value="0" oninput="onMosSlider()">
+        </div>
+        <div class="ctrl-group" style="margin-bottom:0">
+          <div class="ctrl-label">
+            <span>Temperature</span>
+            <span class="ctrl-val" id="mosTDisplay">300 K</span>
+          </div>
+          <input type="range" id="mosTSlider" min="200" max="450" step="10" value="300" oninput="onMosSlider()">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-p" id="mosPlayBtn" onclick="toggleMosPlay()">▶ Play</button>
+          <button class="btn btn-s" onclick="resetMos()">↺ Reset</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn btn-s" style="background:#eef4ff;color:#1155bb;border-color:#aaccee;" onclick="showMosfet()">MOSFET Transistor →</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Simulation State</div>
+        <div class="phase-dots">
+          <div class="pdot" id="mpd0"></div>
+          <div class="pdot" id="mpd1"></div>
+          <div class="pdot" id="mpd2"></div>
+        </div>
+        <div class="status-text" id="mosStatusText"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Key Equations</div>
+        <div id="mosEqPanel"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MOSFET TRANSISTOR SIMULATOR
+══════════════════════════════════════════ -->
+<div id="mosfet-transistor" style="display:none">
+  <div class="layout">
+    <div class="top-row" style="grid-template-columns:2fr 1fr">
+      <div class="card">
+        <div class="card-title" id="mosfetTitle">NMOS Transistor — Cross Section</div>
+        <div class="legend">
+          <div class="leg-item"><div class="leg-dot" style="background:#1166cc"></div>Electron (e⁻)</div>
+          <div class="leg-item"><div class="leg-sq" style="background:#607888;opacity:.9"></div>Metal</div>
+          <div class="leg-item"><div class="leg-sq" style="background:#4ab8c8;opacity:.8"></div>SiO₂</div>
+          <div class="leg-item"><div class="leg-sq" style="background:#2a7060;opacity:.85"></div>N⁺ S/D</div>
+          <div class="leg-item"><div class="leg-sq" style="background:#7060c0;opacity:.5"></div>Depletion</div>
+          <div class="leg-item"><div class="leg-sq" style="background:#1450cc;opacity:.8"></div>Channel</div>
+        </div>
+        <div id="mosfetBanner" style="margin-bottom:6px;padding:6px 12px;border-radius:7px;font-size:12px;line-height:1.5;display:none;"></div>
+        <div class="canvas-wrap">
+          <canvas id="mosfetMainCanvas" height="380"></canvas>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-title">I<sub>D</sub> – V<sub>DS</sub></div>
+          <canvas id="mosfetGraphCanvas" height="220"></canvas>
+          <div style="font-size:.7rem;color:var(--muted);margin-top:4px;text-align:center;">● = operating point &nbsp;|&nbsp; dashed = saturation boundary</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Channel Potential Profile &nbsp;<span style="font-weight:400;font-size:.68rem;color:var(--muted)">(electron energy along Source→Drain)</span></div>
+          <canvas id="mosfetPotCanvas" height="190"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-row" style="grid-template-columns:1fr 1fr 2fr">
+      <div class="card">
+        <div class="card-title">Parameters</div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>V<sub>GS</sub> — Gate-Source Voltage</span>
+            <span class="ctrl-val" id="vgsDisplay">0.00 V</span>
+          </div>
+          <input type="range" id="vgsSlider" min="-1" max="5" step="0.05" value="0" oninput="onMosfetSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>V<sub>DS</sub> — Drain-Source Voltage</span>
+            <span class="ctrl-val" id="vdsDisplay">0.00 V</span>
+          </div>
+          <input type="range" id="vdsSlider" min="0" max="5" step="0.05" value="0" oninput="onMosfetSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>N<sub>a</sub> — Substrate Doping</span>
+            <span class="ctrl-val" id="ftNaDisplay">10¹⁷ cm⁻³</span>
+          </div>
+          <input type="range" id="ftNaSlider" min="15" max="18" step="0.5" value="17" oninput="onMosfetSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>t<sub>ox</sub> — Oxide Thickness</span>
+            <span class="ctrl-val" id="ftToxDisplay">10 nm</span>
+          </div>
+          <input type="range" id="ftToxSlider" min="2" max="30" step="1" value="10" oninput="onMosfetSlider()">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label">
+            <span>W/L — Aspect Ratio</span>
+            <span class="ctrl-val" id="wlDisplay">10</span>
+          </div>
+          <input type="range" id="wlSlider" min="1" max="50" step="1" value="10" oninput="onMosfetSlider()">
+        </div>
+        <div class="ctrl-group" style="margin-bottom:0">
+          <div class="ctrl-label">
+            <span>V<sub>FB</sub> — Flat-Band <span style="font-size:.7em;color:var(--muted)">(adjusts V<sub>T</sub>)</span></span>
+            <span class="ctrl-val" id="ftVfbDisplay">-1.00 V</span>
+          </div>
+          <input type="range" id="ftVfbSlider" min="-3" max="1" step="0.05" value="-1" oninput="onMosfetSlider()">
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn btn-s" style="background:#eef4ff;color:#1155bb;border-color:#aaccee;" onclick="showMoscap()">← MOS Capacitor</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">상태 요약</div>
+        <div id="mosfetStatusText" style="font-size:.8rem;line-height:1.7">—</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Key Equations</div>
+        <div id="mosfetEqPanel"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ────────────────────────────────────────────
+   PHYSICS CONSTANTS
+──────────────────────────────────────────── */
+const KB         = 1.381e-23;
+const QE         = 1.602e-19;
+const EPS0       = 8.854e-14;
+const EPSR       = 11.7;
+const EPS        = EPS0 * EPSR;
+const EPS_OX     = 3.9 * EPS0;
+const NI300      = 1.5e10;
+const EG         = 1.12;
+const DEPL_SCALE = 5e6;   // cm → px visual scale for depletion
+
+function getNi(T) {
+  return NI300 * Math.pow(T / 300, 1.5) *
+         Math.exp((EG * QE / (2 * KB)) * (1 / 300 - 1 / T));
+}
+function getVbi(Na, Nd, T) {
+  const ni  = getNi(T);
+  const kTq = KB * T / QE;
+  const arg = Na * Nd / (ni * ni);
+  return arg > 1 ? kTq * Math.log(arg) : 0;
+}
+function getDepl(Na, Nd, T) {
+  const Vbi = getVbi(Na, Nd, T);
+  if (Vbi <= 0) return { W:0, xp:0, xn:0, Vbi:0, Emax:0 };
+  const W    = Math.sqrt(2 * EPS * Vbi / QE * (Na + Nd) / (Na * Nd));
+  const xp   = W * Nd / (Na + Nd);
+  const xn   = W * Na / (Na + Nd);
+  const Emax = QE * Nd * xn / EPS;
+  return { W, xp, xn, Vbi, Emax };
+}
+
+/* ────────────────────────────────────────────
+   STATE
+──────────────────────────────────────────── */
+let params  = { Na: 1e16, Nd: 1e16, T: 300 };
+let phase   = 0;       // 0 before / 1 diffusion / 2 equilibrium
+let prog    = 0;       // 0→1 animation progress
+let playing = false;
+let rafId   = null;
+let lastTs  = 0;
+let recombFlashes = [];
+let crossers      = [];   // minority carriers crossing junction
+
+class Crosser {
+  constructor(x, y, type, targetIon) {
+    this.x = x; this.y = y; this.type = type;
+    this.target = targetIon;
+    this.vx = 0; this.vy = 0;
+    this.r = 8; this.alpha = 1; this.alive = true;
+  }
+}
+
+/* ────────────────────────────────────────────
+   CANVASES
+──────────────────────────────────────────── */
+const MC   = document.getElementById('mainCanvas');
+const BC   = document.getElementById('bandCanvas');
+const CC   = document.getElementById('concCanvas');
+const mctx = MC.getContext('2d');
+const bctx = BC.getContext('2d');
+const cctx = CC.getContext('2d');
+
+function resize() {
+  const mw = MC.parentElement.clientWidth - 2;
+  MC.width = mw; MC.height = 360;
+  const bw = BC.parentElement.clientWidth - 2;
+  BC.width = bw; BC.height = 210;
+  CC.width = bw; CC.height = 160;
+  draw();
+}
+window.addEventListener('resize', () => { clearTimeout(window._rt); window._rt = setTimeout(() => { resize(); if (pnBiasVisible) { pbResizeCanvases(); pbDraw(); } }, 80); });
+
+/* ────────────────────────────────────────────
+   PARTICLES
+──────────────────────────────────────────── */
+class Particle {
+  constructor(x, y, type) {
+    this.x = x; this.y = y; this.type = type;
+    this.vx = (Math.random() - .5) * .4;
+    this.vy = (Math.random() - .5) * .4;
+    this.alpha = 1; this.alive = true;
+    this.r = type === 'hole' ? 12 : 10;
+  }
+}
+
+let particles = [];
+let ions      = [];
+
+function countFromLog(logVal, base = 14, cap = 22) {
+  return Math.max(6, Math.min(cap, Math.round((logVal - base) / 5 * (cap - 6) + 6)));
+}
+
+function initParticles() {
+  particles = []; ions = []; recombFlashes = []; crossers = [];
+  const W = MC.width || 600, H = MC.height || 360;
+  const mid = W / 2, mg = 18;
+
+  const nHoles = countFromLog(Math.log10(params.Na));
+  const nElec  = countFromLog(Math.log10(params.Nd));
+  const rand   = (a, b) => a + Math.random() * (b - a);
+
+  // P-side majority holes
+  for (let i = 0; i < nHoles; i++)
+    particles.push(new Particle(rand(mg + 10, mid - 16), rand(mg + 10, H - mg - 10), 'hole'));
+  // P-side minority electrons
+  for (let i = 0; i < 2; i++)
+    particles.push(new Particle(rand(mg + 10, mid - 16), rand(mg + 10, H - mg - 10), 'electron'));
+
+  // N-side majority electrons
+  for (let i = 0; i < nElec; i++)
+    particles.push(new Particle(rand(mid + 16, W - mg - 10), rand(mg + 10, H - mg - 10), 'electron'));
+  // N-side minority holes
+  for (let i = 0; i < 2; i++)
+    particles.push(new Particle(rand(mid + 16, W - mg - 10), rand(mg + 10, H - mg - 10), 'hole'));
+
+  // Fixed donor ions (N-side) — cluster near junction so many end up in depletion zone
+  for (let i = 0; i < nElec; i++) {
+    const x = rand(mid + 16, Math.min(mid + mid * 0.82, W - mg - 10));
+    const y = rand(mg + 10, H - mg - 10);
+    ions.push({ x, y, type: 'donor', exposed: false, crosserSpawned: false });
+  }
+  // Fixed acceptor ions (P-side)
+  for (let i = 0; i < nHoles; i++) {
+    const x = rand(Math.max(mg + 10, mid - mid * 0.82), mid - 16);
+    const y = rand(mg + 10, H - mg - 10);
+    ions.push({ x, y, type: 'acceptor', exposed: false, crosserSpawned: false });
+  }
+
+  // Assign prog threshold for each ion (ions closest to junction expose first)
+  const dep = getDepl(params.Na, params.Nd, params.T);
+  const halfW_px = Math.max(dep.W * 0.5 * DEPL_SCALE, mid * 0.1);
+  ions.forEach(ion => {
+    const distFromMid = ion.type === 'donor' ? ion.x - mid : mid - ion.x;
+    ion.threshold = Math.max(0, Math.min(0.95, distFromMid / halfW_px * 0.85));
+  });
+}
+
+/* ════════════════════════════════════════════
+   PN DIODE — BIASED SIMULATION
+════════════════════════════════════════════ */
+let pnBiasVisible = false, pnBiasRafId = null;
+let pnBiasMode    = 'forward';
+let pnBiasParams  = { Na: 1e16, Nd: 1e16, T: 300, VF: 0 };
+let pbVFTarget    = 0;   // target VF for smooth interpolation
+let pbHoles = [], pbElectrons = [], pbMinCarriers = [], pbFlashes = [];
+let pbAvalanche = [], pbAvalFlashes = [];
+
+/* ── Physics ── */
+function getPnBiasState() {
+  const { Na, Nd, T, VF } = pnBiasParams;
+  const ni  = getNi(T);
+  const kTq = KB * T / QE;
+  // EPS is F/m; convert to F/cm for CGS formulas
+  const EPS_cm = EPS / 100;   // 1.036e-12 F/cm for Si
+
+  /* ── Caughey-Thomas mobility model (Si, T- and N-dependent) ──
+     μ = μ_min + (μ_max − μ_min) / (1 + (N/N_ref)^α) × (T/300)^γ   [cm²/V·s] */
+  const Trat = T / 300;
+  const mun = (60 + (1430 - 60) / (1 + Math.pow(Nd / 8.5e16, 0.73))) * Math.pow(Trat, -2.4);
+  const mup = (37.4 + (495 - 37.4) / (1 + Math.pow(Na / 6.3e16, 0.77))) * Math.pow(Trat, -2.2);
+
+  /* ── Einstein relation: D = μ·(kT/q)  [cm²/s] ── */
+  const Dn = mun * kTq;
+  const Dp = mup * kTq;
+
+  /* ── SRH minority carrier lifetime (doping dependent) ──
+     τ = τ₀ / (1 + N/N_SRH)   where N_SRH = 1×10¹⁷ cm⁻³ */
+  const tau_n = 1e-6 / (1 + Na / 1e17);   // minority e⁻ lifetime in P-side
+  const tau_p = 1e-6 / (1 + Nd / 1e17);   // minority h⁺ lifetime in N-side
+
+  /* ── Diffusion lengths: L = √(D·τ)  [cm] ── */
+  const Ln = Math.sqrt(Dn * tau_n);
+  const Lp = Math.sqrt(Dp * tau_p);
+
+  /* ── Saturation current density: Is = q·ni²·(Dp/(Lp·Nd) + Dn/(Ln·Na)) ── */
+  const Is = QE * ni * ni * (Dp / (Lp * Nd) + Dn / (Ln * Na));
+
+  /* ── Equilibrium depletion (uses getDepl for Vbi) ── */
+  const dep0 = getDepl(Na, Nd, T);
+  const Vbi  = dep0.Vbi;
+
+  /* ── Biased depletion width: W(V) = W₀·√((Vbi−V)/Vbi) ── */
+  const VJ      = Math.min(VF, Vbi * 0.995);
+  const wFactor = Math.sqrt(Math.max(0, (Vbi - VJ) / Vbi));
+  const W  = dep0.W  * wFactor;
+  const xp = dep0.xp * wFactor;
+  const xn = dep0.xn * wFactor;
+
+  /* ── Depletion width in cm (for E-field) ── */
+  const V_eff  = Math.max(1e-4, Vbi - VF);
+  const W_cm   = Math.sqrt(2 * EPS_cm * V_eff / QE * (Na + Nd) / (Na * Nd));
+  const Emax   = 2 * V_eff / W_cm;   // peak E-field [V/cm], triangular distribution
+
+  /* ── Avalanche breakdown voltage (critical field method, Si) ──
+     Ecrit ≈ 4.0×10⁵ × (N/10¹⁶)^(1/8)  [V/cm]
+     VBR   = ε·Ecrit² / (2·q·N)          [V] */
+  const N_lower = Math.min(Na, Nd);
+  const Ecrit   = 4.0e5 * Math.pow(N_lower / 1e16, 1 / 8);
+  // VBR must always exceed forward threshold (~0.7V) by a large margin
+  // Clamp minimum to 2V for realism (even heavily-doped Si has VBR > 1V)
+  const VBR     = Math.max(2.0, EPS_cm * Ecrit * Ecrit / (2 * QE * N_lower));
+
+  /* ── Total diode current (Shockley + breakdown) ── */
+  const expArg = Math.min(VF / kTq, 40);
+  let ID = Is * (Math.exp(expArg) - 1);
+
+  const inBreakdown = VF < -VBR;
+  if (inBreakdown) {
+    const V_knee = Math.max(0.05, VBR * 0.035);
+    const excess = (-VF - VBR) / V_knee;
+    ID -= Is * 600 * (Math.exp(Math.min(excess, 35)) - 1);
+  }
+
+  /* ── Avalanche intensity: how far past VBR (0=none, 1=moderate, 3=severe) ── */
+  const avalancheIntensity = inBreakdown
+    ? Math.min(3.5, (-VF - VBR) / Math.max(0.5, VBR * 0.15))
+    : 0;
+
+  const injFactor = Math.min(Math.exp(Math.max(0, VF) / kTq), 1e6);
+  const biasType  = inBreakdown ? 'breakdown'
+                  : VF > 0.05   ? 'forward'
+                  : VF < -0.05  ? 'reverse'
+                  :               'zero';
+
+  return { Vbi, W, W_cm, xp, xn, ID, Is, VBR, Emax, Ecrit,
+           mun, mup, Dn, Dp, Ln, Lp, tau_n, tau_p,
+           biasType, inBreakdown, avalancheIntensity, kTq, ni, injFactor, dep0 };
+}
+
+/* ── Resize canvases ── */
+function pbResizeCanvases() {
+  const resize1 = (id, h) => {
+    const C = document.getElementById(id);
+    if (!C) return;
+    const w = C.parentElement.clientWidth - 2;
+    C.width  = w > 50 ? w : (C.parentElement.offsetWidth > 50 ? C.parentElement.offsetWidth - 2 : 560);
+    C.height = h;
+  };
+  resize1('pbMainCanvas', 240);
+  resize1('pbBandCanvas', 200);
+  resize1('pbIVCanvas',   200);
+}
+
+/* ── Particle pool ──
+   Each majority carrier has a 'phase':
+     'bulk'      : floating in neutral region (Brownian)
+     'drifting'  : moving toward junction (forward only)
+     'crossing'  : traversing depletion zone
+     'injected'  : minority carrier on the other side, diffusing + decaying
+*/
+function pbInitParticles() {
+  const C = document.getElementById('pbMainCanvas');
+  if (!C) return;
+  const W = C.width, H = C.height, mid = W / 2;
+  const pBulkW = mid - 20, nBulkW = W - mid - 20;
+  pbHoles = []; pbElectrons = []; pbMinCarriers = []; pbFlashes = [];
+
+  for (let i = 0; i < 30; i++) {
+    const x = mid + 8 + Math.random() * nBulkW;
+    pbElectrons.push({ x, y: 16 + Math.random() * (H - 32),
+      vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.4,
+      r: 6.5, alpha: 0.9, phase: 'bulk', alive: true, trail: [] });
+  }
+}
+
+/* ── Avalanche cascade update ──
+   Physics: high-energy carriers in strong E-field (VR > VBR) undergo
+   impact ionization: one carrier → two carriers + recombination energy
+   Rate scales with overdrive = (|VR| - VBR)/VBR (Chynoweth law) */
+function pbUpdateAvalanche(depLpx, depRpx, H) {
+  const state = getPnBiasState();
+  if (!state.inBreakdown) { pbAvalanche = []; pbAvalFlashes = []; return; }
+  const { avalancheIntensity, Emax, Ecrit, VBR } = state;
+  const deplW = depRpx - depLpx;
+
+  // Spawn seed e-h pairs (thermal generation in depletion)
+  const spawnRate = Math.min(0.8, 0.08 * avalancheIntensity);
+  if (Math.random() < spawnRate && pbAvalanche.length < 80) {
+    const sx = depLpx + Math.random() * deplW;
+    const sy = 20 + Math.random() * (H - 40);
+    // Electron accelerates toward N (right)
+    pbAvalanche.push({
+      x: sx, y: sy, vx: 1.2 + Math.random() * 0.8, vy: (Math.random()-.5)*0.4,
+      type: 'electron', gen: 0, alive: true, distTraveled: 0, r: 5
+    });
+    pbAvalFlashes.push({ x: sx, y: sy, r: 5, alpha: 0.7, type: 'seed' });
+  }
+
+  // Update each avalanche particle
+  const ionizDist = Math.max(6, deplW * 0.18 / (1 + avalancheIntensity * 0.5));
+  for (const p of pbAvalanche) {
+    if (!p.alive) continue;
+    // Accelerate (field-driven) + thermal noise
+    p.vx += (p.type === 'electron' ? 0.08 : -0.08) * (1 + avalancheIntensity * 0.4);
+    p.vx += (Math.random()-.5) * 0.15;
+    p.vy += (Math.random()-.5) * 0.22;
+    p.vx = Math.sign(p.vx) * Math.min(Math.abs(p.vx), 4.5);
+    p.vy *= 0.88;
+    p.x  += p.vx; p.y += p.vy;
+    p.distTraveled += Math.abs(p.vx);
+
+    // Wall bounce (top/bottom only)
+    if (p.y < 10) { p.y = 10; p.vy = Math.abs(p.vy); }
+    if (p.y > H-10) { p.y = H-10; p.vy = -Math.abs(p.vy); }
+
+    // Exit depletion → carrier absorbed by bulk (dies)
+    if (p.x < depLpx - 10 || p.x > depRpx + 10) {
+      p.alive = false; continue;
+    }
+
+    // Impact ionization: after traveling ionizDist, create new e-h pair (gen < 3)
+    if (p.distTraveled > ionizDist && p.gen < 3 && pbAvalanche.length < 80) {
+      p.distTraveled = 0;
+      if (Math.random() < Math.min(0.9, 0.3 + avalancheIntensity * 0.2)) {
+        pbAvalFlashes.push({ x: p.x, y: p.y, r: 4, alpha: 0.9, type: 'ionize' });
+        pbAvalanche.push({
+          x: p.x, y: p.y, vx: 1.0 + Math.random()*0.6, vy: (Math.random()-.5)*0.5,
+          type: 'electron', gen: p.gen+1, alive: true, distTraveled: 0, r: 4.5
+        });
+      }
+    }
+  }
+  pbAvalanche = pbAvalanche.filter(p => p.alive);
+
+  // Fade avalanche flashes
+  pbAvalFlashes = pbAvalFlashes.filter(f => {
+    f.r += f.type === 'ionize' ? 1.2 : 0.7;
+    f.alpha -= f.type === 'ionize' ? 0.06 : 0.04;
+    return f.alpha > 0;
+  });
+}
+
+/* ── Draw avalanche effect in depletion zone ── */
+function pbDrawAvalanche(ctx, depLpx, depRpx, H, intensity) {
+  if (!intensity) return;
+  const deplW = depRpx - depLpx;
+
+  // Glowing E-field background in depletion (stronger = more orange/red)
+  const gAlpha = Math.min(0.35, 0.06 + intensity * 0.08);
+  const eg = ctx.createLinearGradient(depLpx, 0, depRpx, 0);
+  eg.addColorStop(0,   `rgba(255,120,20,${gAlpha * 0.4})`);
+  eg.addColorStop(0.5, `rgba(255,50,10,${gAlpha})`);
+  eg.addColorStop(1,   `rgba(255,120,20,${gAlpha * 0.4})`);
+  ctx.fillStyle = eg;
+  ctx.fillRect(depLpx, 0, deplW, H);
+
+  // E-field arrows in depletion (triangular field: peaks at junction = center)
+  const nArrows = Math.floor(3 + intensity * 2);
+  const arrowAlpha = Math.min(0.85, 0.3 + intensity * 0.15);
+  for (let i = 0; i <= nArrows; i++) {
+    const f   = i / nArrows;
+    const ax  = depLpx + f * deplW;
+    const len = 10 + 14 * (1 - Math.abs(2*f - 1));  // longer at center
+    for (let row = 0; row < 3; row++) {
+      const ay = H * (0.25 + row * 0.25);
+      ctx.globalAlpha = arrowAlpha;
+      ctx.strokeStyle = 'rgba(220,60,0,1)'; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay); ctx.lineTo(ax - len, ay);  // arrows point left (E = P→N direction)
+      ctx.lineTo(ax - len + 5, ay - 4);
+      ctx.moveTo(ax - len, ay); ctx.lineTo(ax - len + 5, ay + 4);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Draw avalanche flashes
+  pbAvalFlashes.forEach(f => {
+    ctx.globalAlpha = f.alpha;
+    if (f.type === 'ionize') {
+      // Bright star burst for ionization event
+      const ig = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r + 8);
+      ig.addColorStop(0, 'rgba(255,255,150,1)');
+      ig.addColorStop(0.4, 'rgba(255,180,0,.8)');
+      ig.addColorStop(1, 'rgba(255,80,0,0)');
+      ctx.fillStyle = ig;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 8, 0, Math.PI*2); ctx.fill();
+    } else {
+      const sg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r + 5);
+      sg.addColorStop(0, 'rgba(200,240,255,.9)');
+      sg.addColorStop(1, 'rgba(100,180,255,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 5, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  });
+
+  // Draw avalanche particles
+  pbAvalanche.forEach(p => {
+    if (!p.alive) return;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(30,100,220,.9)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,200,255,.8)'; ctx.lineWidth = 1.2; ctx.stroke();
+    // Speed trail
+    ctx.globalAlpha = 0.3;
+    ctx.strokeStyle = 'rgba(80,140,255,.6)';
+    ctx.lineWidth = 1.5; ctx.setLineDash([2,3]);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x - p.vx * 5, p.y - p.vy * 2);
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  });
+
+  // Label
+  if (intensity > 0.3) {
+    ctx.fillStyle = `rgba(180,30,0,${Math.min(0.9, intensity * 0.35)})`;
+    ctx.font = `bold ${Math.min(11, 8 + intensity)}px Segoe UI`;
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡ Avalanche', (depLpx + depRpx) / 2, 16);
+  }
+}
+
+/* ── Update particles ──
+   Physics-driven, phase-based carrier transport (electrons only).
+   Forward bias:
+     Majority electrons (N): Brownian + drift toward junction → cross depletion → injected minority in P → diffuse + recombine
+   Reverse bias:
+     Majority electrons drift AWAY from junction (depletion widens)
+     Minority electrons (thermally generated in depletion) drift toward N → saturation current Is
+*/
+function pbUpdateParticles() {
+  const C = document.getElementById('pbMainCanvas');
+  if (!C) return;
+  const W = C.width, H = C.height, mid = W / 2, mg = 10;
+  const state  = getPnBiasState();
+  const { biasType, xp, xn, injFactor, inBreakdown } = state;
+  const DS     = 2.0e6;
+  const xpPx   = Math.min(xp * DS, mid * 0.82);
+  const xnPx   = Math.min(xn * DS, (W-mid) * 0.82);
+  const depL   = mid - xpPx, depR = mid + xnPx;
+  const VF     = pnBiasParams.VF;
+
+  // Drift speed: proportional to |VF|, capped for visual clarity
+  const fwdStrength  = biasType === 'forward'  ? Math.min(1.8, VF * 3.5)   : 0;
+  const revStrength  = biasType === 'reverse'  ? Math.min(1.5, -VF * 0.25) : 0;
+  const bkdStrength  = inBreakdown ? Math.min(2.0, (-VF - state.VBR) * 0.3 + 0.5) : 0;
+
+  // ── Majority ELECTRONS (N-side) ──
+  pbElectrons.forEach(e => {
+    e.vx += (Math.random()-.5) * 0.3;
+    e.vy += (Math.random()-.5) * 0.3;
+
+    if (e.phase === 'bulk') {
+      if (biasType === 'forward') {
+        e.vx -= fwdStrength * 0.08;     // drift toward junction (−x)
+      } else if (biasType === 'reverse' || inBreakdown) {
+        e.vx += (revStrength + bkdStrength) * 0.06;  // drift away from junction (+x)
+      }
+      e.vx *= 0.86; e.vy *= 0.86;
+      e.x += e.vx; e.y += e.vy;
+
+      if (e.x < depR + e.r) {
+        if (biasType === 'forward' && fwdStrength > 0.3) {
+          e.phase = 'crossing';
+          e.vx = -(1.2 + fwdStrength * 0.5);
+          e.vy = (Math.random()-.5) * 0.4;
+        } else {
+          e.x = depR + e.r; e.vx = Math.abs(e.vx) * 0.5;
+        }
+      }
+      if (e.x > W - mg) { e.x = W - mg; e.vx = -Math.abs(e.vx); }
+
+    } else if (e.phase === 'crossing') {
+      e.vx = -(1.4 + fwdStrength * 0.4);
+      e.vy += (Math.random()-.5) * 0.2; e.vy *= 0.9;
+      e.x += e.vx; e.y += e.vy;
+      if (e.x < depL - e.r) {
+        e.phase = 'injected';
+        e.vx = -(0.35 + Math.random() * 0.3);
+        e.life = 1.0; e.isMinority = true;
+      }
+
+    } else if (e.phase === 'injected') {
+      e.vx += (Math.random()-.5) * 0.4; e.vx *= 0.82;
+      e.vy += (Math.random()-.5) * 0.4; e.vy *= 0.82;
+      e.x += e.vx; e.y += e.vy;
+      e.life = (e.life || 1) - 0.012;
+      e.alpha = Math.max(0, e.life * 0.9);
+      if (e.life <= 0 || e.x < mg) {
+        pbFlashes.push({ x: e.x, y: e.y, r: 3, alpha: 0.9 });
+        e.x = mid + 8 + Math.random() * (W - mid - 24); e.y = 16 + Math.random() * (H - 32);
+        e.vx = (Math.random()-.5)*.4; e.vy = (Math.random()-.5)*.4;
+        e.phase = 'bulk'; e.alpha = 0.9; e.isMinority = false;
+      }
+    }
+
+    if (e.y < mg) { e.y = mg; e.vy = Math.abs(e.vy); }
+    if (e.y > H-mg) { e.y = H-mg; e.vy = -Math.abs(e.vy); }
+    e.trail = e.trail || [];
+    e.trail.push({ x: e.x, y: e.y });
+    if (e.trail.length > 5) e.trail.shift();
+  });
+
+  // Reset any crossing electrons if mode changed to reverse
+  if (biasType !== 'forward') {
+    pbElectrons.forEach(e => { if (e.phase === 'crossing' || e.phase === 'injected') {
+      e.x = mid + 8 + Math.random()*(W-mid-24); e.phase = 'bulk'; e.alpha = 0.9; }});
+  }
+
+  // ── Minority carriers for REVERSE bias (saturation current Is) ──
+  // Thermally generated minority electrons in depletion drift toward N-side (E-field assisted)
+  if ((biasType === 'reverse') && Math.random() < 0.006 && pbMinCarriers.length < 6) {
+    const sy = 16 + Math.random() * (H - 32);
+    const sx = depL + Math.random() * (depR - depL);
+    pbMinCarriers.push({ x: sx, y: sy, vx: 0.7 + revStrength * 0.3, vy: (Math.random()-.5)*0.3,
+      type: 'electron', r: 5.5, alpha: 0.85, life: 1.0, alive: true }); // drifts to N
+  }
+
+  // ── Update minority carriers ──
+  pbMinCarriers.forEach(m => {
+    if (!m.alive) return;
+    m.vx += (Math.random()-.5)*.2; m.vx *= 0.88;
+    m.vy += (Math.random()-.5)*.2; m.vy *= 0.88;
+    m.x += m.vx; m.y += m.vy;
+    if (m.y < mg) { m.y = mg; m.vy *= -1; }
+    if (m.y > H-mg) { m.y = H-mg; m.vy *= -1; }
+    m.life -= 0.008;
+    if (m.life <= 0 || m.x < mg || m.x > W - mg) {
+      m.alive = false;
+      pbFlashes.push({ x: m.x, y: m.y, r: 3, alpha: 0.8 });
+    }
+  });
+  pbMinCarriers = pbMinCarriers.filter(m => m.alive);
+}
+
+/* ── Draw carrier canvas ── */
+function drawPbMain() {
+  const C = document.getElementById('pbMainCanvas');
+  if (!C) return;
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height, mid = W / 2;
+  ctx.clearRect(0, 0, W, H);
+
+  const state = getPnBiasState();
+  const { biasType, xp, xn, avalancheIntensity, inBreakdown } = state;
+  const DS   = 2.0e6;
+  const xpPx = Math.min(xp * DS, mid * 0.82);
+  const xnPx = Math.min(xn * DS, (W-mid) * 0.82);
+  const depL = mid - xpPx, depR = mid + xnPx;
+  const VF   = pnBiasParams.VF;
+
+  // Update avalanche particles (needs depL/depR in canvas px)
+  pbUpdateAvalanche(depL, depR, H);
+
+  // Region backgrounds
+  const gp = ctx.createLinearGradient(0, 0, mid, 0);
+  gp.addColorStop(0, '#f5f0ff'); gp.addColorStop(1, '#ede6ff');
+  ctx.fillStyle = gp; ctx.fillRect(0, 0, mid, H);
+  const gn = ctx.createLinearGradient(mid, 0, W, 0);
+  gn.addColorStop(0, '#e8f2ff'); gn.addColorStop(1, '#f0f6ff');
+  ctx.fillStyle = gn; ctx.fillRect(mid, 0, W-mid, H);
+
+  // Depletion region shading (normal or breakdown)
+  if (xpPx + xnPx > 2) {
+    const dg = ctx.createLinearGradient(depL, 0, depR, 0);
+    if (!inBreakdown) {
+      dg.addColorStop(0,   'rgba(120,60,180,.12)');
+      dg.addColorStop(0.5, 'rgba(100,60,160,.20)');
+      dg.addColorStop(1,   'rgba(20,80,180,.12)');
+    } else {
+      // Breakdown: red-orange depletion glow
+      dg.addColorStop(0,   'rgba(200,80,10,.15)');
+      dg.addColorStop(0.5, 'rgba(240,40,0,.30)');
+      dg.addColorStop(1,   'rgba(200,80,10,.15)');
+    }
+    ctx.fillStyle = dg; ctx.fillRect(depL, 0, xpPx+xnPx, H);
+
+    // Fixed charges in depletion
+    const iSp = 24;
+    for (let ix = depL+iSp/2; ix < mid-2; ix += iSp)
+      for (let iy = iSp*.7; iy < H; iy += iSp) {
+        ctx.fillStyle = 'rgba(100,30,160,.55)';
+        ctx.font = '11px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('−', ix, iy+4);
+      }
+    for (let ix = mid+2; ix < depR; ix += iSp)
+      for (let iy = iSp*.7; iy < H; iy += iSp) {
+        ctx.fillStyle = 'rgba(20,80,180,.55)';
+        ctx.font = '11px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('+', ix, iy+4);
+      }
+
+    // Depletion boundary lines
+    ctx.setLineDash([4,4]); ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(110,40,160,.5)';
+    ctx.beginPath(); ctx.moveTo(depL,0); ctx.lineTo(depL,H); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,80,180,.5)';
+    ctx.beginPath(); ctx.moveTo(depR,0); ctx.lineTo(depR,H); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Junction line
+  ctx.strokeStyle = '#aabbdd'; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(mid,0); ctx.lineTo(mid,H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Region labels
+  ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(100,40,180,.85)'; ctx.fillText('P-type', mid/4, 22);
+  ctx.fillStyle = 'rgba(20,90,190,.85)';  ctx.fillText('N-type', mid+(W-mid)/2, 22);
+
+  // Depletion width label
+  ctx.font = '9px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = inBreakdown ? '#880000' : '#6644aa';
+  ctx.fillText(`W = ${(state.W*1e7).toFixed(1)} nm${inBreakdown ? '  |  E_max = '+state.Emax.toExponential(2)+' V/cm' : ''}`, mid, H-8);
+
+  // ── Avalanche effect (drawn before carriers so it appears behind) ──
+  if (inBreakdown) {
+    pbDrawAvalanche(ctx, depL, depR, H, avalancheIntensity);
+  }
+
+  // ── Draw carrier trail helper ──
+  const drawTrail = (trail, col) => {
+    if (!trail || trail.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(trail[0].x, trail[0].y);
+    for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].y);
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+    ctx.globalAlpha = 0.25; ctx.stroke(); ctx.globalAlpha = 1;
+  };
+
+  // ── Draw majority electrons ──
+  pbElectrons.forEach(e => {
+    const crossing = e.phase === 'crossing';
+    const injected = e.phase === 'injected';
+    if (crossing || injected) drawTrail(e.trail, 'rgba(0,60,210,.6)');
+    ctx.globalAlpha = e.alpha;
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI*2);
+    const g = ctx.createRadialGradient(e.x-2, e.y-2, 0, e.x, e.y, e.r);
+    if (injected) {
+      g.addColorStop(0, '#99ccff'); g.addColorStop(1, '#2266dd'); // lighter = minority
+    } else {
+      g.addColorStop(0, '#6699ff'); g.addColorStop(1, '#0033bb');
+    }
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = crossing ? '#00ccff' : '#001188';
+    ctx.lineWidth = crossing ? 2 : 1; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('−', e.x, e.y+3);
+    ctx.globalAlpha = 1;
+  });
+
+  // ── Draw minority electrons (reverse bias saturation current) ──
+  pbMinCarriers.forEach(m => {
+    if (!m.alive) return;
+    ctx.globalAlpha = m.alpha * m.life;
+    ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(30,80,220,.85)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(10,40,180,.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('−', m.x, m.y+3);
+    ctx.globalAlpha = 1;
+  });
+
+  // ── Recombination flashes ──
+  pbFlashes.forEach(f => {
+    ctx.globalAlpha = f.alpha;
+    const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r+6);
+    fg.addColorStop(0, 'rgba(255,200,80,1)'); fg.addColorStop(1, 'rgba(255,150,0,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r+6, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+  pbFlashes = pbFlashes.filter(f => { f.r += 0.8; f.alpha -= 0.055; return f.alpha > 0; });
+
+  // ── Annotation: diffusion/drift arrows near junction ──
+  if (biasType === 'forward' && VF > 0.1) {
+    const a = Math.min(1, (VF-0.1)/0.3);
+    ctx.globalAlpha = a;
+    const ay = H/2;
+    const hs = 7;
+    // Electrons flowing left (N→P, forward bias injection)
+    ctx.strokeStyle = '#0033cc'; ctx.lineWidth = 2.5; ctx.beginPath();
+    ctx.moveTo(depR+32, ay); ctx.lineTo(depL-32, ay);
+    ctx.lineTo(depL-32+hs, ay-hs*.5);
+    ctx.moveTo(depL-32, ay);
+    ctx.lineTo(depL-32+hs, ay+hs*.5);
+    ctx.stroke();
+    ctx.fillStyle = '#0033cc'; ctx.font = 'bold 10px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('← e⁻ 주입 (N→P)', mid, ay-14);
+    // Conventional current arrow
+    ctx.strokeStyle = '#885500'; ctx.lineWidth = 1.5; ctx.setLineDash([5,3]);
+    ctx.beginPath();
+    ctx.moveTo(mid-60, H-22); ctx.lineTo(mid+60, H-22);
+    ctx.lineTo(mid+60-8, H-22-5);
+    ctx.moveTo(mid+60, H-22);
+    ctx.lineTo(mid+60-8, H-22+5);
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#885500'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('전류 I →  (P → N)', mid, H-28);
+    ctx.globalAlpha = 1;
+  }
+
+  if (biasType === 'reverse') {
+    const a = Math.min(1, Math.abs(VF)/1.5);
+    ctx.globalAlpha = a * 0.7;
+    ctx.fillStyle = '#0044aa'; ctx.font = '9px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText(`공핍층 확대 · e⁻ 후퇴 (W = ${(state.W*1e7).toFixed(1)} nm)`, mid, H-22);
+    ctx.globalAlpha = 1;
+  }
+  if (biasType === 'zero') {
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#334466'; ctx.font = '9px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('열평형 · 알짜 전류 = 0', mid, H-22);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ── Energy band diagram with bias ── */
+function drawPbBand() {
+  const C = document.getElementById('pbBandCanvas');
+  if (!C) return;
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const { Na, Nd, T, VF } = pnBiasParams;
+  const ni   = getNi(T);
+  const kTq  = KB * T / QE;
+  const Vbi  = getDepl(Na, Nd, T).Vbi;
+  const Vbar = Math.max(0, Vbi - VF);   // reduced barrier
+
+  const padL=40, padR=32, padT=24, padB=28;
+  const pw=W-padL-padR, ph=H-padT-padB;
+  const mid = padL + pw/2;
+  const EG  = 1.12;
+  const Ec_n = kTq * Math.log(2.86e19 / Nd);
+  const Ev_n = Ec_n - EG;
+  const Ec_p = Ec_n + Vbar;
+  const Ev_p = Ec_p - EG;
+
+  const eMin = Ev_n - 0.22, eMax = Ec_p + 0.32;
+  const eRange = eMax - eMin;
+  const eToY = e => padT + (1-(e-eMin)/eRange)*ph;
+
+  const jLeft  = mid - pw*0.28;
+  const jRight = mid + pw*0.28;
+
+  // Background: P region slightly tinted
+  ctx.fillStyle = 'rgba(180,140,255,.05)'; ctx.fillRect(padL, padT, jLeft-padL, ph);
+  ctx.fillStyle = 'rgba(100,160,255,.05)'; ctx.fillRect(jRight, padT, padL+pw-jRight, ph);
+
+  // Axes
+  ctx.strokeStyle = '#8899bb'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL,padT); ctx.lineTo(padL,padT+ph); ctx.lineTo(padL+pw,padT+ph); ctx.stroke();
+  ctx.fillStyle = '#556688'; ctx.font = '9px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('E (eV)', 2, padT+8);
+  ctx.textAlign = 'center'; ctx.fillText('Position →', padL+pw/2, H-4);
+
+  // P/N labels
+  ctx.font = '9px monospace';
+  ctx.fillStyle = 'rgba(100,40,180,.65)'; ctx.textAlign = 'center'; ctx.fillText('P', padL+pw*0.2, padT+10);
+  ctx.fillStyle = 'rgba(20,90,190,.65)';  ctx.fillText('N', padL+pw*0.8, padT+10);
+
+  // Band curves (bezier through junction)
+  const drawBandCurve = (col, ep, en) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
+    ctx.moveTo(padL, eToY(ep)); ctx.lineTo(jLeft, eToY(ep));
+    ctx.bezierCurveTo(jLeft+(jRight-jLeft)*.55, eToY(ep), jLeft+(jRight-jLeft)*.45, eToY(en), jRight, eToY(en));
+    ctx.lineTo(padL+pw, eToY(en)); ctx.stroke();
+  };
+  drawBandCurve('#1166cc', Ec_p, Ec_n);
+  drawBandCurve('#cc2244', Ev_p, Ev_n);
+
+  // Ei midgap
+  ctx.strokeStyle = 'rgba(80,80,160,.3)'; ctx.lineWidth = 1; ctx.setLineDash([3,6]);
+  const Ei_n=(Ec_n+Ev_n)/2, Ei_p=(Ec_p+Ev_p)/2;
+  ctx.beginPath();
+  ctx.moveTo(padL, eToY(Ei_p)); ctx.lineTo(jLeft, eToY(Ei_p));
+  ctx.bezierCurveTo(jLeft+(jRight-jLeft)*.55, eToY(Ei_p), jLeft+(jRight-jLeft)*.45, eToY(Ei_n), jRight, eToY(Ei_n));
+  ctx.lineTo(padL+pw, eToY(Ei_n)); ctx.stroke(); ctx.setLineDash([]);
+
+  // Quasi-Fermi levels
+  const EFn = 0, EFp = VF;    // EFp – EFn = qVF
+  ctx.lineWidth = 1.8; ctx.setLineDash([7,4]);
+  if (Math.abs(VF) < 0.05) {
+    ctx.strokeStyle = '#aa7700';
+    ctx.beginPath(); ctx.moveTo(padL, eToY(EFn)); ctx.lineTo(padL+pw, eToY(EFn)); ctx.stroke();
+  } else {
+    // EFn (N-side)
+    ctx.strokeStyle = '#0044aa';
+    ctx.beginPath(); ctx.moveTo(jRight, eToY(EFn)); ctx.lineTo(padL+pw, eToY(EFn)); ctx.stroke();
+    // EFp (P-side)
+    ctx.strokeStyle = '#cc3300';
+    ctx.beginPath(); ctx.moveTo(padL, eToY(EFp)); ctx.lineTo(jLeft, eToY(EFp)); ctx.stroke();
+    ctx.setLineDash([]);
+    // qVF bracket at junction center
+    const ax = mid;
+    const y1 = eToY(Math.min(EFn,EFp)), y2 = eToY(Math.max(EFn,EFp));
+    ctx.strokeStyle = 'rgba(120,60,0,.5)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax, y1); ctx.lineTo(ax, y2);
+    ctx.moveTo(ax-3,y1); ctx.lineTo(ax+3,y1);
+    ctx.moveTo(ax-3,y2); ctx.lineTo(ax+3,y2); ctx.stroke();
+    ctx.fillStyle = '#774400'; ctx.font = '8px monospace'; ctx.textAlign = 'left';
+    ctx.fillText(`qVF=${VF.toFixed(2)}eV`, ax+4, (y1+y2)/2+3);
+  }
+  ctx.setLineDash([]);
+
+  // Barrier annotation
+  if (Vbar > 0.08) {
+    const ax = padL+14, y1=eToY(Ec_p), y2=eToY(Ec_n);
+    ctx.strokeStyle = '#226644'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax,y1); ctx.lineTo(ax,y2);
+    ctx.moveTo(ax-3,y1); ctx.lineTo(ax+3,y1);
+    ctx.moveTo(ax-3,y2); ctx.lineTo(ax+3,y2); ctx.stroke();
+    ctx.fillStyle = '#116633'; ctx.font = '7.5px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`q(Vbi${VF>=0?'−':'+'}|V|)`, ax, (y1+y2)/2-5);
+    ctx.fillText(`${Vbar.toFixed(3)}eV`, ax, (y1+y2)/2+6);
+  }
+
+  // Labels
+  ctx.font = '9px monospace'; ctx.textAlign = 'left'; ctx.setLineDash([]);
+  ctx.fillStyle = '#1166cc'; ctx.fillText('Ec', padL+pw+3, eToY(Ec_n)+4);
+  ctx.fillStyle = '#cc2244'; ctx.fillText('Ev', padL+pw+3, eToY(Ev_n)+4);
+  if (Math.abs(VF) < 0.05) {
+    ctx.fillStyle = '#aa7700'; ctx.fillText('EF', padL+pw+3, eToY(EFn)+4);
+  } else {
+    ctx.fillStyle = '#0044aa'; ctx.fillText('EFn', padL+pw+3, eToY(EFn)+4);
+    ctx.fillStyle = '#cc3300'; ctx.fillText('EFp', padL+4, eToY(EFp)+(VF>0?-5:12));
+  }
+
+  ctx.fillStyle = '#334477'; ctx.font = 'bold 9px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('Energy Band Diagram', padL+pw/2, padT-5);
+}
+
+/* ── I-V Curve ── */
+function drawPbIV() {
+  const C = document.getElementById('pbIVCanvas');
+  if (!C) return;
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const state = getPnBiasState();
+  const { Is, ID, VBR, inBreakdown } = state;
+  const kTq = KB * pnBiasParams.T / QE;
+  const VF  = pnBiasParams.VF;
+
+  const padL=50, padR=16, padT=28, padB=32;
+  const pw=W-padL-padR, ph=H-padT-padB;
+
+  // Dynamic V range: always show VBR in reverse, 0.75V in forward
+  const Vmin = -(VBR * 1.25);
+  const Vmax = 0.75;
+
+  // I(V) function — same formula as getPnBiasState
+  const calcI = v => {
+    let i = Is * (Math.exp(Math.min(v/kTq, 40)) - 1);
+    if (v < -VBR) {
+      const V_knee = Math.max(0.05, VBR * 0.04);
+      i += -Is * 500 * (Math.exp(Math.min((-v-VBR)/V_knee, 35)) - 1);
+    }
+    return i;
+  };
+
+  const Imax_fwd = calcI(Vmax) * 1.1;
+  const Imin_rev = calcI(Vmin) * 1.1;  // negative, deep breakdown
+  const Ir = Imax_fwd - Imin_rev;
+
+  const vToX = v => padL + (v-Vmin)/(Vmax-Vmin)*pw;
+  const iToY = i => padT + ph*(1-(Math.max(Imin_rev,Math.min(Imax_fwd,i))-Imin_rev)/Ir);
+  const zeroV = vToX(0);
+  const zeroI = iToY(0);
+
+  // ── Background region fills ──
+  ctx.fillStyle = 'rgba(200,50,30,.05)';
+  ctx.fillRect(zeroV, padT, padL+pw-zeroV, zeroI-padT);      // forward current quadrant
+  ctx.fillStyle = 'rgba(20,80,180,.04)';
+  ctx.fillRect(padL, zeroI, zeroV-padL, padT+ph-zeroI);      // reverse saturation quadrant
+  ctx.fillStyle = 'rgba(160,30,30,.07)';
+  ctx.fillRect(padL, zeroI, vToX(-VBR)-padL, padT+ph-zeroI); // breakdown region
+
+  // ── Grid ──
+  ctx.strokeStyle = 'rgba(100,120,180,.12)'; ctx.lineWidth = 0.7; ctx.setLineDash([2,4]);
+  const vStep = VBR > 10 ? 5 : VBR > 4 ? 2 : 1;
+  for (let v = -Math.ceil(VBR*1.2/vStep)*vStep; v <= 1; v += vStep) {
+    if (Math.abs(v) < 0.01) continue;
+    const px = vToX(v);
+    if (px < padL || px > padL+pw) continue;
+    ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT+ph); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // ── Axes ──
+  ctx.strokeStyle = '#334477'; ctx.lineWidth = 1.5;
+  // Y-axis
+  ctx.beginPath(); ctx.moveTo(padL, padT-4); ctx.lineTo(padL, padT+ph+4); ctx.stroke();
+  // X-axis
+  ctx.beginPath(); ctx.moveTo(padL-4, zeroI); ctx.lineTo(padL+pw+4, zeroI); ctx.stroke();
+  // Arrowheads
+  ctx.fillStyle = '#334477';
+  ctx.beginPath(); ctx.moveTo(padL, padT-4); ctx.lineTo(padL-4, padT+6); ctx.lineTo(padL+4, padT+6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(padL+pw+4, zeroI); ctx.lineTo(padL+pw-6, zeroI-4); ctx.lineTo(padL+pw-6, zeroI+4); ctx.closePath(); ctx.fill();
+
+  // V=0 dashed
+  ctx.strokeStyle = 'rgba(100,120,180,.25)'; ctx.lineWidth = 1; ctx.setLineDash([3,4]);
+  ctx.beginPath(); ctx.moveTo(zeroV, padT); ctx.lineTo(zeroV, padT+ph); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ── VBR dashed vertical line ──
+  const vbrX = vToX(-VBR);
+  ctx.strokeStyle = 'rgba(170,30,30,.5)'; ctx.lineWidth = 1.2; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(vbrX, padT); ctx.lineTo(vbrX, padT+ph); ctx.stroke();
+  ctx.setLineDash([]);
+  // VBR label
+  ctx.fillStyle = '#aa1111'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+  ctx.fillText(`−VBR`, vbrX, padT+12);
+  ctx.font = '7px monospace';
+  ctx.fillText(`(${VBR.toFixed(1)}V)`, vbrX, padT+22);
+
+  // ── −Is saturation dashed line ──
+  const isY = iToY(-Is);
+  if (isY > padT && isY < padT+ph) {
+    ctx.strokeStyle = 'rgba(80,80,180,.4)'; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(vbrX+2, isY); ctx.lineTo(zeroV, isY); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#556699'; ctx.font = '7px monospace'; ctx.textAlign = 'left';
+    ctx.fillText('−Is', zeroV+3, isY-2);
+    // IR dashed from VBR corner (like reference image)
+    ctx.strokeStyle = 'rgba(160,30,30,.3)'; ctx.lineWidth = 1; ctx.setLineDash([3,5]);
+    ctx.beginPath(); ctx.moveTo(vbrX, isY); ctx.lineTo(padL, isY); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ── I-V curve ──
+  const N = 400;
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i <= N; i++) {
+    const v   = Vmin + (i/N)*(Vmax-Vmin);
+    const cur = calcI(v);
+    const px  = vToX(v);
+    const py  = iToY(cur);
+    if (py < padT - 2 || py > padT + ph + 2) { started = false; continue; }
+    if (!started) { ctx.moveTo(px, py); started = true; } else { ctx.lineTo(px, py); }
+  }
+  ctx.strokeStyle = '#cc1122'; ctx.lineWidth = 2.3; ctx.setLineDash([]); ctx.stroke();
+
+  // ── Operating point ──
+  const opX = vToX(VF);
+  const opY = iToY(Math.max(Imin_rev*0.98, Math.min(Imax_fwd*0.98, ID)));
+  if (opX >= padL && opX <= padL+pw) {
+    ctx.beginPath(); ctx.arc(opX, opY, 5.5, 0, Math.PI*2);
+    ctx.fillStyle = '#cc0000'; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // Dashed crosshair to axes (like reference)
+    ctx.strokeStyle = 'rgba(150,20,20,.4)'; ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(opX, opY); ctx.lineTo(opX, zeroI); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(opX, opY); ctx.lineTo(padL, opY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // IF / IR labels
+    const fmtI = v => {
+      const a = Math.abs(v);
+      return a>=1e-3 ? (v*1e3).toFixed(2)+'mA' : a>=1e-6 ? (v*1e6).toFixed(2)+'μA' : (v*1e9).toFixed(1)+'nA';
+    };
+    const lblX = opX > zeroV ? opX - 6 : opX + 6;
+    const lblAlign = opX > zeroV ? 'right' : 'left';
+    ctx.fillStyle = '#880000'; ctx.font = 'bold 8px monospace'; ctx.textAlign = lblAlign;
+    ctx.fillText(ID >= 0 ? `IF=${fmtI(ID)}` : `IR=${fmtI(ID)}`, lblX, opY - 7);
+    // VF / VR on x-axis
+    ctx.fillStyle = '#880000'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(VF >= 0 ? 'VF' : 'VR', opX, zeroI + 12);
+  }
+
+  // ── Breakdown annotation ──
+  if (inBreakdown) {
+    const midBrX = (padL + vbrX) / 2;
+    const midBrY = padT + ph * 0.65;
+    ctx.fillStyle = 'rgba(180,20,20,.75)'; ctx.font = 'bold 8px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('⚡ Breakdown', midBrX, midBrY);
+    ctx.font = '7px Segoe UI';
+    ctx.fillText('(Avalanche / Zener)', midBrX, midBrY + 11);
+  }
+
+  // ── Axis labels ──
+  ctx.fillStyle = '#334477'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillText('Positive voltage →', padL+pw*0.65, zeroI+14);
+  ctx.fillText('← Negative voltage', padL+pw*0.25, zeroI+14);
+
+  ctx.fillStyle = '#cc2200'; ctx.font = '8px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('Forward current', padL+3, padT+10);
+  ctx.fillStyle = '#0033aa'; ctx.textAlign = 'left';
+  ctx.fillText('Reverse current', padL+3, padT+ph-6);
+
+  ctx.save(); ctx.translate(10, padT+ph/2); ctx.rotate(-Math.PI/2);
+  ctx.fillStyle = '#334477'; ctx.textAlign = 'center'; ctx.font = '8px monospace';
+  ctx.fillText('I (A)', 0, 0); ctx.restore();
+
+  // Tick labels on V axis
+  ctx.fillStyle = '#334477'; ctx.font = '7px monospace'; ctx.textAlign = 'center';
+  for (let v = -Math.ceil(VBR*1.2/vStep)*vStep; v <= 1; v += vStep) {
+    if (Math.abs(v) < 0.01) continue;
+    const px = vToX(v);
+    if (px < padL+2 || px > padL+pw-2) continue;
+    ctx.fillText(v, px, zeroI + (v > 0 ? 11 : -4));
+  }
+
+  ctx.fillStyle = '#334477'; ctx.font = 'bold 9px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('I–V Characteristic', padL+pw/2, padT-8);
+}
+
+/* ── Banner update ── */
+function pbUpdateBanner() {
+  const el = document.getElementById('pnBiasBanner');
+  if (!el) return;
+  const state = getPnBiasState();
+  const { biasType, ID, Is, Vbi, VBR } = state;
+  const fmtI = v => Math.abs(v)>=1e-3 ? (v*1e3).toFixed(3)+'mA'
+              : Math.abs(v)>=1e-6 ? (v*1e6).toFixed(3)+'μA' : (v*1e9).toFixed(2)+'nA';
+  const cfg = {
+    forward:   { bg:'#fff5f0', border:'rgba(180,60,0,.28)', color:'#cc3300',
+      title: '▶ 순방향 바이어스 (Forward Bias)',
+      desc:  `에너지 장벽 감소 (Vbi − VF) · 공핍층 ↓ · 다수 캐리어 재결합 → I = ${fmtI(ID)}` },
+    reverse:   { bg:'#f0f4ff', border:'rgba(0,60,180,.25)', color:'#0044aa',
+      title: '◀ 역방향 바이어스 (Reverse Bias)',
+      desc:  `에너지 장벽 증가 (Vbi + |VR|) · 공핍층 ↑ · 소수 캐리어 드리프트 → I ≈ −Is = ${fmtI(-Is)}` },
+    breakdown: { bg:'#fff0f0', border:'rgba(180,0,0,.35)', color:'#990000',
+      title: '⚡ Breakdown (항복)',
+      desc:  `VR = ${Math.abs(pnBiasParams.VF).toFixed(1)} V > VBR = ${VBR.toFixed(1)} V · 강한 역방향 전류 · I = ${fmtI(ID)}` },
+    zero:      { bg:'#f5f5f8', border:'rgba(80,80,120,.18)', color:'#334455',
+      title: '○ 열평형 (Zero Bias)',
+      desc:  `Vbi = ${Vbi.toFixed(4)} V · 알짜 전류 = 0 · 드리프트 = 확산 (VBR = ${VBR.toFixed(1)} V)` },
+  };
+  const c = cfg[biasType];
+  el.style.cssText = `display:block;padding:7px 14px;border-radius:7px;font-size:12px;line-height:1.5;background:${c.bg};border:1px solid ${c.border};color:${c.color};margin-bottom:4px`;
+  el.innerHTML = `<strong>${c.title}</strong><br><span style="color:#334455;font-size:11px">${c.desc}</span>`;
+}
+
+/* ── Status panel ── */
+function pbUpdateStatus() {
+  const el = document.getElementById('pbStatusText');
+  if (!el) return;
+  const state = getPnBiasState();
+  const { biasType, Vbi, W: Wd, ID, Is, VBR } = state;
+  const fmtI = v => Math.abs(v)>=1e-3 ? (v*1e3).toFixed(3)+'mA'
+              : Math.abs(v)>=1e-6 ? (v*1e6).toFixed(2)+'μA' : (v*1e9).toFixed(2)+'nA';
+  const fmtW = w => w < 1e-6 ? (w*1e7).toFixed(1)+'nm' : (w*1e4).toFixed(3)+'μm';
+  const map = {
+    forward:   `<b style="color:#cc3300">순방향 바이어스</b><br>
+      장벽 ↓ Vbi−VF = ${Math.max(0,Vbi-pnBiasParams.VF).toFixed(4)} eV<br>
+      공핍폭 W = ${fmtW(Wd)}<br>
+      다수 캐리어 주입 · 재결합<br>
+      I = <b>${fmtI(ID)}</b>`,
+    reverse:   `<b style="color:#0044aa">역방향 바이어스</b><br>
+      장벽 ↑ Vbi+|VR| = ${(Vbi+Math.abs(pnBiasParams.VF)).toFixed(4)} eV<br>
+      공핍폭 W = ${fmtW(Wd)}<br>
+      소수 캐리어 드리프트 (Is)<br>
+      I ≈ <b>−${fmtI(Is)}</b><br>
+      VBR = ${VBR.toFixed(1)} V`,
+    breakdown: `<b style="color:#990000">⚡ Breakdown (항복)</b><br>
+      VR = ${Math.abs(pnBiasParams.VF).toFixed(1)} V &gt; VBR = ${VBR.toFixed(1)} V<br>
+      공핍폭 W = ${fmtW(Wd)}<br>
+      충돌 이온화 / 터널링 전류<br>
+      I = <b>${fmtI(ID)}</b>`,
+    zero:      `<b style="color:#334455">열평형</b><br>
+      Vbi = ${Vbi.toFixed(4)} V<br>
+      W₀ = ${fmtW(Wd)}<br>
+      알짜 전류 = 0<br>
+      VBR = ${VBR.toFixed(1)} V`,
+  };
+  el.innerHTML = map[biasType];
+}
+
+/* ── Display sync ── */
+function pbUpdateDisplays() {
+  const p = pnBiasParams;
+  document.getElementById('pbNaDisplay').textContent = '10^'+Math.log10(p.Na).toFixed(1)+' cm⁻³';
+  document.getElementById('pbNdDisplay').textContent = '10^'+Math.log10(p.Nd).toFixed(1)+' cm⁻³';
+  document.getElementById('pbTDisplay').textContent  = p.T+' K';
+  if (pnBiasMode === 'forward') {
+    const el = document.getElementById('pbVFDisplay');
+    el.textContent = '+' + p.VF.toFixed(2) + ' V';
+    el.style.color = '#cc3300';
+  } else {
+    const el = document.getElementById('pbVRDisplay');
+    if (el) {
+      el.textContent = (-p.VF).toFixed(2) + ' V';
+      const state = getPnBiasState();
+      el.style.color = state.inBreakdown ? '#880000' : '#0044aa';
+    }
+  }
+}
+
+function setPnBiasMode(mode) {
+  pnBiasMode = mode;
+  const fwd = mode === 'forward';
+  document.getElementById('pbFwdCtrl').style.display  = fwd ? '' : 'none';
+  document.getElementById('pbRevCtrl').style.display  = fwd ? 'none' : '';
+  const fb = document.getElementById('pbFwdModeBtn');
+  const rb = document.getElementById('pbRevModeBtn');
+  fb.style.cssText += fwd
+    ? ';border:2px solid #cc4400;background:#fff0e8;color:#cc4400'
+    : ';border:1.5px solid #c8d4eb;background:#eef1f8;color:#556688';
+  rb.style.cssText += !fwd
+    ? ';border:2px solid #0044aa;background:#eef4ff;color:#0044aa'
+    : ';border:1.5px solid #c8d4eb;background:#eef1f8;color:#556688';
+  if (fwd) {
+    pbVFTarget = parseFloat(document.getElementById('pbVFSlider').value);
+  } else {
+    pbVFTarget = -parseFloat(document.getElementById('pbVRSlider').value);
+    pbAvalanche = []; pbAvalFlashes = [];
+  }
+  pbUpdateDisplays();
+  pbUpdateVBRDisplay();
+  pbInitParticles();
+  pbDraw();
+}
+
+function pbUpdateVBRDisplay() {
+  const el = document.getElementById('pbVBRInfo');
+  if (!el) return;
+  const state = getPnBiasState();
+  const VBR = state.VBR;
+  const VR  = -pnBiasParams.VF;
+  const inBD = state.inBreakdown;
+  el.textContent = `VBR = ${VBR.toFixed(1)} V${inBD ? '  ⚡ BREAKDOWN' : ''}`;
+  el.style.background = inBD ? '#ffe8e8' : '#fff0f0';
+  el.style.color = inBD ? '#880000' : '#990000';
+  el.style.fontWeight = inBD ? 'bold' : 'normal';
+  // Dynamically update slider max to ~1.5×VBR
+  const sliderMax = Math.min(50, Math.ceil(VBR * 1.6));
+  document.getElementById('pbVRSlider').max = sliderMax;
+}
+
+function onPnBiasSlider() {
+  pnBiasParams.Na = Math.pow(10, parseFloat(document.getElementById('pbNaSlider').value));
+  pnBiasParams.Nd = Math.pow(10, parseFloat(document.getElementById('pbNdSlider').value));
+  pnBiasParams.T  = parseFloat(document.getElementById('pbTSlider').value);
+  if (pnBiasMode === 'forward') {
+    pbVFTarget = parseFloat(document.getElementById('pbVFSlider').value);
+  } else {
+    pbVFTarget = -parseFloat(document.getElementById('pbVRSlider').value);
+  }
+  pnBiasParams.VF = pbVFTarget;
+  pbUpdateDisplays();
+  pbUpdateVBRDisplay();
+  drawPbMain(); drawPbBand(); drawPbIV();
+  pbUpdateBanner(); pbUpdateStatus();
+  // Ensure animation loop is running
+  if (!pnBiasRafId && pnBiasVisible) {
+    pnBiasRafId = requestAnimationFrame(pnBiasLoop);
+  }
+}
+
+/* ── Master draw ── */
+function pbDraw() {
+  drawPbMain();
+  drawPbBand();
+  drawPbIV();
+  pbUpdateBanner();
+  pbUpdateStatus();
+}
+
+/* ── Animation loop ── */
+function pnBiasLoop() {
+  if (!pnBiasVisible) { pnBiasRafId = null; return; }
+  // Smooth interpolation: VF glides toward target (τ ≈ 12 frames)
+  const prev = pnBiasParams.VF;
+  pnBiasParams.VF += (pbVFTarget - pnBiasParams.VF) * 0.09;
+  if (Math.abs(pnBiasParams.VF - pbVFTarget) < 0.001) pnBiasParams.VF = pbVFTarget;
+  // Update static graphs only when VF meaningfully changes
+  if (Math.abs(pnBiasParams.VF - prev) > 0.003) {
+    drawPbBand(); drawPbIV();
+    pbUpdateBanner(); pbUpdateStatus(); pbUpdateVBRDisplay();
+  }
+  pbUpdateParticles();
+  drawPbMain();
+  pnBiasRafId = requestAnimationFrame(pnBiasLoop);
+}
+
+/* ────────────────────────────────────────────
+   BANNER HELPER — text-fitted banner
+──────────────────────────────────────────── */
+function drawFitBanner(ctx, cx, topY, title, lines, opts) {
+  opts = opts || {};
+  const titleFont  = opts.titleFont  || 'bold 11px "Segoe UI",sans-serif';
+  const lineFont   = opts.lineFont   || '9.5px "Segoe UI",sans-serif';
+  const titleColor = opts.titleColor || '#00ccee';
+  const lineColor  = opts.lineColor  || '#9ab8cc';
+  const bg         = opts.bg         || 'rgba(8,14,28,.88)';
+  const border     = opts.border     || 'rgba(0,200,255,.3)';
+  const padX = 12, padY = 8, lineH = 15, titleH = 16;
+
+  ctx.save();
+  ctx.font = titleFont;
+  let maxW = ctx.measureText(title).width;
+  ctx.font = lineFont;
+  lines.forEach(l => { const w = ctx.measureText(l).width; if (w > maxW) maxW = w; });
+
+  const bW = maxW + padX * 2;
+  const bH = padY * 2 + titleH + lines.length * lineH;
+  const bX = cx - bW / 2;
+
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(bX, topY, bW, bH, 6);
+  ctx.fill(); ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = titleColor;
+  ctx.font = titleFont;
+  ctx.fillText(title, bX + padX, topY + padY + 11);
+
+  ctx.fillStyle = lineColor;
+  ctx.font = lineFont;
+  lines.forEach((l, i) => {
+    ctx.fillText(l, bX + padX, topY + padY + titleH + 4 + i * lineH + 11);
+  });
+  ctx.restore();
+}
+
+/* ────────────────────────────────────────────
+   MAIN CANVAS DRAW
+──────────────────────────────────────────── */
+function drawMain() {
+  const W = MC.width, H = MC.height;
+  const mid = W / 2;
+  const ctx = mctx;
+  ctx.clearRect(0, 0, W, H);
+
+  // Region backgrounds (light theme)
+  const gp = ctx.createLinearGradient(0, 0, mid, 0);
+  gp.addColorStop(0, '#f5f0ff'); gp.addColorStop(1, '#ede6ff');
+  ctx.fillStyle = gp; ctx.fillRect(0, 0, mid, H);
+
+  const gn = ctx.createLinearGradient(mid, 0, W, 0);
+  gn.addColorStop(0, '#e8f2ff'); gn.addColorStop(1, '#f0f6ff');
+  ctx.fillStyle = gn; ctx.fillRect(mid, 0, W - mid, H);
+
+  // Depletion region highlight
+  if (prog > 0) {
+    const dep = getDepl(params.Na, params.Nd, params.T);
+    const xpPx    = Math.min(dep.xp * DEPL_SCALE * prog, mid * .78);
+    const xnPx    = Math.min(dep.xn * DEPL_SCALE * prog, (W - mid) * .78);
+    const depL    = mid - xpPx, depR = mid + xnPx;
+
+    // Depletion fill
+    const dg = ctx.createLinearGradient(depL, 0, depR, 0);
+    dg.addColorStop(0,   'rgba(160,40,200,.08)');
+    dg.addColorStop(0.5, 'rgba(120,60,200,.16)');
+    dg.addColorStop(1,   'rgba(20,100,220,.08)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(depL, 0, xpPx + xnPx, H);
+
+    // Depletion boundary glow lines
+    const glowA = Math.min(1, prog * 1.6);
+    // left boundary (xp)
+    const lgL = ctx.createLinearGradient(depL - 6, 0, depL + 6, 0);
+    lgL.addColorStop(0, 'rgba(130,50,200,0)');
+    lgL.addColorStop(0.5, `rgba(130,50,200,${glowA * .5})`);
+    lgL.addColorStop(1, 'rgba(130,50,200,0)');
+    ctx.fillStyle = lgL; ctx.fillRect(depL - 6, 0, 12, H);
+    // right boundary (xn)
+    const lgR = ctx.createLinearGradient(depR - 6, 0, depR + 6, 0);
+    lgR.addColorStop(0, 'rgba(20,100,220,0)');
+    lgR.addColorStop(0.5, `rgba(20,100,220,${glowA * .5})`);
+    lgR.addColorStop(1, 'rgba(20,100,220,0)');
+    ctx.fillStyle = lgR; ctx.fillRect(depR - 6, 0, 12, H);
+
+    // Dashed boundary lines
+    ctx.strokeStyle = `rgba(120,40,180,${glowA * .55})`;
+    ctx.lineWidth = 1.2; ctx.setLineDash([4, 5]);
+    ctx.beginPath(); ctx.moveTo(depL, 0); ctx.lineTo(depL, H); ctx.stroke();
+    ctx.strokeStyle = `rgba(20,100,210,${glowA * .55})`;
+    ctx.beginPath(); ctx.moveTo(depR, 0); ctx.lineTo(depR, H); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Depletion width bracket + label at top
+    if (prog > 0.15) {
+      const ba = Math.min(1, (prog - .15) / .2);
+      ctx.globalAlpha = ba;
+      const bY = 36;
+      ctx.strokeStyle = '#334477'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(depL, bY); ctx.lineTo(depR, bY);
+      ctx.moveTo(depL, bY - 5); ctx.lineTo(depL, bY + 5);
+      ctx.moveTo(depR, bY - 5); ctx.lineTo(depR, bY + 5);
+      ctx.stroke();
+      ctx.fillStyle = '#334477'; ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`W (depletion)`, mid, bY - 7);
+      ctx.globalAlpha = 1;
+    }
+
+    // Space-charge labels
+    ctx.font = '10px monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(110,30,160,${glowA * .85})`;
+    ctx.fillText('(−) Neg. charge', depL + xpPx / 2, H - 10);
+    ctx.fillStyle = `rgba(20,90,190,${glowA * .85})`;
+    ctx.fillText('(+) Pos. charge', depR - xnPx / 2, H - 10);
+  }
+
+  // Junction line
+  ctx.strokeStyle = prog > 0 ? '#8899cc' : '#bbcce0';
+  ctx.lineWidth   = prog > 0 ? 1.5 : 1;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(mid, 0); ctx.lineTo(mid, H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Region labels
+  ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(100,40,180,.85)'; ctx.fillText('P-type', mid / 2, 22);
+  ctx.fillStyle = 'rgba(20,90,190,.85)';  ctx.fillText('N-type', mid + (W - mid) / 2, 22);
+
+  // Compute depletion boundaries for ion/particle rendering
+  const _dep = getDepl(params.Na, params.Nd, params.T);
+  const _xpPx = Math.min(_dep.xp * DEPL_SCALE * prog, mid * .78);
+  const _xnPx = Math.min(_dep.xn * DEPL_SCALE * prog, (W - mid) * .78);
+  const _depL = mid - _xpPx, _depR = mid + _xnPx;
+
+  // Fixed ions — bright inside depletion, dim outside (masked by carriers)
+  ions.forEach(ion => {
+    const inDepl   = ion.x > _depL && ion.x < _depR;
+    const ionAlpha = inDepl ? Math.min(1, prog * 2.2) : Math.max(0.08, 0.3 - prog * 0.25);
+    ctx.globalAlpha = ionAlpha;
+    const s = inDepl ? 10 : 7;
+    if (ion.type === 'donor') {
+      ctx.strokeStyle = inDepl ? '#bb7700' : '#996600';
+      ctx.lineWidth = inDepl ? 2 : 1;
+      ctx.fillStyle = inDepl ? 'rgba(180,120,0,.18)' : 'rgba(150,100,0,.08)';
+    } else {
+      ctx.strokeStyle = inDepl ? '#7722cc' : '#6611bb';
+      ctx.lineWidth = inDepl ? 2 : 1;
+      ctx.fillStyle = inDepl ? 'rgba(120,40,200,.18)' : 'rgba(100,20,180,.08)';
+    }
+    ctx.fillRect(ion.x - s/2, ion.y - s/2, s, s);
+    ctx.strokeRect(ion.x - s/2, ion.y - s/2, s, s);
+    ctx.fillStyle = ion.type === 'donor' ? (inDepl ? '#885500' : '#775500') : (inDepl ? '#6611bb' : '#5500aa');
+    ctx.font = inDepl ? 'bold 9px monospace' : '7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(ion.type === 'donor' ? '+' : '−', ion.x, ion.y + 3);
+    ctx.globalAlpha = 1;
+  });
+
+  // Crossers (minority carriers traversing depletion zone)
+  crossers.forEach(c => {
+    if (!c.alive) return;
+    ctx.globalAlpha = c.alpha;
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+    if (c.type === 'hole') {
+      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
+      g.addColorStop(0, '#ffaa66'); g.addColorStop(1, '#cc4400');
+      ctx.fillStyle = g;
+    } else {
+      const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
+      g.addColorStop(0, '#66bbee'); g.addColorStop(1, '#0066aa');
+      ctx.fillStyle = g;
+    }
+    ctx.fill();
+    ctx.strokeStyle = c.type === 'hole' ? '#aa3300' : '#0055aa';
+    ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = c.type === 'hole' ? '#440000' : '#001144';
+    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(c.type === 'hole' ? '+' : '−', c.x, c.y + 3);
+    ctx.globalAlpha = 1;
+    // Trail line toward target
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = c.type === 'hole' ? '#cc5500' : '#1166cc';
+    ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(c.x, c.y);
+    ctx.lineTo(c.target.x, c.target.y); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  });
+
+  // Recombination flashes
+  recombFlashes.forEach(f => {
+    ctx.globalAlpha = f.alpha;
+    // Expanding ring
+    ctx.strokeStyle = f.color; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.stroke();
+    // Inner glow
+    const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r + 4);
+    fg.addColorStop(0, f.glow); fg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(f.x, f.y, f.r + 4, 0, Math.PI * 2); ctx.fill();
+    // Label
+    if (f.r < 14) {
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('e⁻+h⁺→0', f.x, f.y - f.r - 5);
+    }
+    ctx.globalAlpha = 1;
+  });
+  recombFlashes = recombFlashes.filter(f => { f.r += 0.9; f.alpha -= 0.045; return f.alpha > 0; });
+
+  // Particles
+  particles.forEach(p => {
+    if (!p.alive) return;
+    ctx.globalAlpha = p.alpha;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    if (p.type === 'hole') {
+      const g = ctx.createRadialGradient(p.x - 2, p.y - 2, 0, p.x, p.y, p.r);
+      g.addColorStop(0, '#ff8888'); g.addColorStop(1, '#bb1111');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = '#aa1111'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      const g = ctx.createRadialGradient(p.x - 2, p.y - 2, 0, p.x, p.y, p.r);
+      g.addColorStop(0, '#88ccff'); g.addColorStop(1, '#1155bb');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = '#1155bb'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.fillStyle = p.type === 'hole' ? '#550000' : '#001155';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.type === 'hole' ? '+' : '−', p.x, p.y + 4);
+    ctx.globalAlpha = 1;
+  });
+
+  // Force arrows on each alive particle — carrier movement is always diffusion
+  if (phase >= 1) {
+    particles.forEach(p => {
+      if (!p.alive) return;
+      ctx.globalAlpha = p.alpha * 0.9;
+
+      // Diffusion: holes move toward junction (P→N), electrons move toward junction (N→P)
+      const dir = p.type === 'hole' ? 1 : -1;
+      const col = p.type === 'hole' ? '#993300' : '#0055aa';
+
+      const arrowLen = 22, hd = 5;
+      const ax = p.x, ay = p.y - p.r - 5;
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax + dir * arrowLen, ay);
+      ctx.lineTo(ax + dir * arrowLen - dir * hd, ay - hd);
+      ctx.moveTo(ax + dir * arrowLen, ay);
+      ctx.lineTo(ax + dir * arrowLen - dir * hd, ay + hd);
+      ctx.stroke();
+      ctx.fillStyle = col; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('Diff.', ax + dir * arrowLen * .55, ay - 9);
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  // Built-in E-field arrow
+  if (prog > 0.25) {
+    const a = Math.min(1, (prog - .25) / .3);
+    const dep = getDepl(params.Na, params.Nd, params.T);
+    const hw = Math.min(dep.W * DEPL_SCALE * prog * .5, mid * .65);
+    const ay = H / 2;
+    ctx.strokeStyle = `rgba(150,90,0,${a * .9})`; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(mid + hw, ay);
+    ctx.lineTo(mid - hw, ay);
+    const hs = 7;
+    ctx.lineTo(mid - hw + hs, ay - hs * .6);
+    ctx.moveTo(mid - hw, ay);
+    ctx.lineTo(mid - hw + hs, ay + hs * .6);
+    ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#885500'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('⃗E  (Built-in field)', mid, ay - 14);
+    ctx.globalAlpha = 1;
+  }
+
+  // Phase banners (text-fitted, light theme)
+  const bannerOpts = { bg: 'rgba(255,255,255,.88)', border: 'rgba(80,100,180,.3)', titleColor: '#1a2c5a', lineColor: '#334477' };
+  if (phase === 0) {
+    drawFitBanner(ctx, W / 2, 8,
+      '📌 농도 차이 → Minority Carrier 형성',
+      [
+        'P-side: majority h⁺ (Nₐ)   minority e⁻   n_p0 = nᵢ²/Nₐ',
+        'N-side: majority e⁻ (Nd)   minority h⁺   p_n0 = nᵢ²/Nd',
+      ], bannerOpts
+    );
+  } else if (phase === 1) {
+    drawFitBanner(ctx, W / 2, 8,
+      '📌 Depletion Region 형성',
+      [
+        '소수 반송자 → 접합면 방향 확산 이동',
+        'Fixed charge (N⁺_d, N⁻_a)와 재결합 → 공핍층 성장',
+      ], bannerOpts
+    );
+  } else if (phase === 2) {
+    drawFitBanner(ctx, W / 2, 8,
+      '⚖ Equilibrium State',
+      [
+        '전기력 (Drift) = 확산력 (Diffusion)',
+        'qμₚE = qDₚ · dp/dx   →   J_net = J_drift + J_diff = 0',
+      ],
+      { ...bannerOpts, titleColor: '#116633', border: 'rgba(20,140,80,.3)' }
+    );
+  }
+}
+
+/* ────────────────────────────────────────────
+   BAND DIAGRAM
+──────────────────────────────────────────── */
+function drawBand() {
+  const W  = BC.width, H = BC.height;
+  const ctx = bctx;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const padL = 38, padR = 30, padT = 24, padB = 28;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+  const mid = padL + pw / 2;
+
+  const { Na, Nd, T } = params;
+  const ni  = getNi(T);
+  const kTq = KB * T / QE;
+  const dep = getDepl(Na, Nd, T);
+  const Vbi = dep.Vbi;
+  const curVbi = Vbi * prog;
+
+  // Energy reference: Ef = 0 in equilibrium (or separate Fermi levels pre-junction)
+  // N-side: Ec_n, Ev_n = Ec_n - Eg, Ef_n
+  // P-side (after banding): Ec_p = Ec_n + curVbi
+  const EfN   = 0;
+  const Ec_n  = kTq * Math.log(2.86e19 / Nd); // approx Nc
+  const Ev_n  = Ec_n - EG;
+  const Ef_nP = phase === 0 ? (kTq * Math.log(Nd / ni) + kTq * Math.log(Na / ni)) : 0;
+  // Before contact: P-side Fermi level is higher than N-side by ~Vbi
+  const EfP_before = Vbi;    // P quasi-Fermi above N
+  const EfP = phase === 0 ? EfP_before : EfN;
+
+  const Ec_p = Ec_n + curVbi;
+  const Ev_p = Ec_p - EG;
+
+  // Y mapping: higher E → lower pixel
+  const eMin = Ev_n - .25;
+  const eMax = Ec_p + .35;
+  const eRange = eMax - eMin;
+  const eToY = e => padT + (1 - (e - eMin) / eRange) * ph;
+
+  // Depletion region pixel extents (visual, scaled)
+  const xpPx    = Math.min(dep.xp * DEPL_SCALE * prog, pw * .38);
+  const xnPx    = Math.min(dep.xn * DEPL_SCALE * prog, pw * .38);
+  const jLeft   = mid - xpPx;
+  const jRight  = mid + xnPx;
+
+  // Axes
+  ctx.strokeStyle = '#8899bb'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB);
+  ctx.stroke();
+
+  ctx.fillStyle = '#556688'; ctx.font = '10px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('E (eV)', 2, padT + 8);
+  ctx.textAlign = 'center';
+  ctx.fillText('Position →', padL + pw / 2, H - 4);
+
+  // Tick + grid for Ef
+  const efY = eToY(EfN);
+  ctx.strokeStyle = 'rgba(100,120,180,.2)'; ctx.lineWidth = .5;
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath(); ctx.moveTo(padL, efY); ctx.lineTo(padL + pw, efY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Junction markers
+  ctx.strokeStyle = '#aabbdd'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(mid, padT); ctx.lineTo(mid, H - padB); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // P/N labels on diagram
+  ctx.font = '10px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(100,40,180,.65)'; ctx.fillText('P', padL + pw * .25, padT + 10);
+  ctx.fillStyle = 'rgba(20,90,190,.65)';  ctx.fillText('N', padL + pw * .75, padT + 10);
+
+  /* ── Conduction band Ec ── */
+  ctx.strokeStyle = '#1166cc'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(padL, eToY(Ec_p)); ctx.lineTo(jLeft, eToY(Ec_p));
+  if (prog > 0) {
+    ctx.bezierCurveTo(
+      jLeft + xpPx * .6,  eToY(Ec_p),
+      jRight - xnPx * .6, eToY(Ec_n),
+      jRight, eToY(Ec_n)
+    );
+  } else {
+    ctx.lineTo(mid, eToY(Ec_p));
+  }
+  ctx.lineTo(W - padR, eToY(Ec_n));
+  ctx.stroke();
+
+  /* ── Valence band Ev ── */
+  ctx.strokeStyle = '#cc2244'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(padL, eToY(Ev_p)); ctx.lineTo(jLeft, eToY(Ev_p));
+  if (prog > 0) {
+    ctx.bezierCurveTo(
+      jLeft + xpPx * .6,  eToY(Ev_p),
+      jRight - xnPx * .6, eToY(Ev_n),
+      jRight, eToY(Ev_n)
+    );
+  } else {
+    ctx.lineTo(mid, eToY(Ev_p));
+  }
+  ctx.lineTo(W - padR, eToY(Ev_n));
+  ctx.stroke();
+
+  /* ── Intrinsic level Ei (midgap) ── */
+  ctx.strokeStyle = 'rgba(80,80,150,.35)'; ctx.lineWidth = 1;
+  ctx.setLineDash([3, 6]);
+  const Ei_n = (Ec_n + Ev_n) / 2, Ei_p = (Ec_p + Ev_p) / 2;
+  ctx.beginPath();
+  ctx.moveTo(padL, eToY(Ei_p)); ctx.lineTo(jLeft, eToY(Ei_p));
+  if (prog > 0) {
+    ctx.bezierCurveTo(
+      jLeft + xpPx * .6, eToY(Ei_p),
+      jRight - xnPx * .6, eToY(Ei_n),
+      jRight, eToY(Ei_n)
+    );
+  } else { ctx.lineTo(mid, eToY(Ei_p)); }
+  ctx.lineTo(W - padR, eToY(Ei_n));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* ── Fermi level(s) Ef ── */
+  if (phase === 0) {
+    // Two separate Fermi levels
+    ctx.strokeStyle = '#aa7700'; ctx.lineWidth = 1.8;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, eToY(EfP_before)); ctx.lineTo(mid - 4, eToY(EfP_before)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mid + 4, eToY(EfN));     ctx.lineTo(W - padR, eToY(EfN));     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#aa7700'; ctx.font = '9px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('Ef(P)', padL + 2, eToY(EfP_before) - 4);
+    ctx.fillText('Ef(N)', mid + 6, eToY(EfN) - 4);
+  } else {
+    // Single aligned Fermi level
+    ctx.strokeStyle = '#aa7700'; ctx.lineWidth = 1.8;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, eToY(EfN)); ctx.lineTo(W - padR, eToY(EfN)); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Band labels
+  ctx.font = '10px monospace'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#1166cc'; ctx.fillText('Ec', W - padR + 4, eToY(Ec_n) + 4);
+  ctx.fillStyle = '#cc2244'; ctx.fillText('Ev', W - padR + 4, eToY(Ev_n) + 4);
+  ctx.fillStyle = '#aa7700'; ctx.fillText('Ef', W - padR + 4, eToY(EfN) + 4);
+  ctx.fillStyle = 'rgba(80,80,150,.7)'; ctx.fillText('Ei', W - padR + 4, eToY(Ei_n) + 4);
+
+  // qVbi annotation
+  if (prog > .2) {
+    const al = Math.min(1, (prog - .2) / .25);
+    ctx.globalAlpha = al;
+    const ax = padL + 18;
+    const y1 = eToY(Ec_p), y2 = eToY(Ec_n);
+    ctx.strokeStyle = '#226644'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax, y1); ctx.lineTo(ax, y2);
+    ctx.moveTo(ax - 4, y1); ctx.lineTo(ax + 4, y1);
+    ctx.moveTo(ax - 4, y2); ctx.lineTo(ax + 4, y2);
+    ctx.stroke();
+    ctx.fillStyle = '#226644'; ctx.font = '9px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`qVbi`, ax, (y1 + y2) / 2 - 6);
+    ctx.fillText(`${curVbi.toFixed(3)} eV`, ax, (y1 + y2) / 2 + 6);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ────────────────────────────────────────────
+   EQUATIONS PANEL
+──────────────────────────────────────────── */
+function sciStr(v) {
+  if (!v || v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v)));
+  const m = (v / Math.pow(10, e)).toFixed(2);
+  return `${m}×10^${e}`;
+}
+
+function updateEqs() {
+  const { Na, Nd, T } = params;
+  const ni  = getNi(T);
+  const kTq = (KB * T / QE * 1000).toFixed(1);
+  const dep = getDepl(Na, Nd, T);
+  const Vbi = dep.Vbi;
+  let html  = '';
+
+  if (phase === 0) {
+    html += eq('Majority Carrier Conc.',
+      'p₀ ≈ Nₐ  (P-type)\nn₀ ≈ Nd  (N-type)',
+      `p₀ = ${sciStr(Na)} cm⁻³\nn₀ = ${sciStr(Nd)} cm⁻³`);
+    html += eq('Minority Carrier Conc.',
+      'np = ni²  (mass action law)\np_n0 = ni²/Nd\nn_p0 = ni²/Na',
+      `ni = ${sciStr(ni)} cm⁻³\np_n0 = ${sciStr(ni * ni / Nd)} cm⁻³\nn_p0 = ${sciStr(ni * ni / Na)} cm⁻³`);
+    html += eq('Thermal Voltage & kT/q',
+      'Vₜ = kT/q',
+      `Vₜ = ${kTq} mV  (T = ${T} K)`);
+    html += eq('Fermi Level (Boltzmann)',
+      'Ef - Ei = kT·ln(Na/ni)  [P]\nEi - Ef = kT·ln(Nd/ni)  [N]',
+      `ΔEf(P) = ${(KB * T / QE * Math.log(Na / ni)).toFixed(4)} eV\nΔEf(N) = ${(KB * T / QE * Math.log(Nd / ni)).toFixed(4)} eV`);
+  } else if (phase === 1) {
+    html += eq('Built-in Potential',
+      'Vbi = (kT/q)·ln(NaNd / ni²)',
+      `Vbi = ${Vbi.toFixed(4)} V`);
+    html += eq('Diffusion Current Density',
+      'Jp_diff = −qDp · dp/dx\nJn_diff =  qDn · dn/dx',
+      `Driven by concentration gradients\n∇p (P→N),  ∇n (N→P)`);
+    html += eq('Space Charge & Poisson Eq.',
+      'dE/dx = ρ/ε\nρ = q(p − n + Nd − Na)',
+      `E grows as depletion widens\nProgress: ${(prog * 100).toFixed(0)} %`);
+    html += eq('Drift Current (opposes diff.)',
+      'Jp_drift = qμₚpE\nJn_drift = qμₙnE',
+      `Net J = Jdrift + Jdiff → 0\nat equilibrium`);
+  } else {
+    html += eq('Built-in Potential',
+      'Vbi = (kT/q)·ln(NaNd / ni²)',
+      `Vbi = ${Vbi.toFixed(4)} V`);
+    html += eq('Depletion Width (depl. approx.)',
+      'W = √(2ε Vbi/q · (Na+Nd)/(NaNd))\nxp = W·Nd/(Na+Nd)\nxn = W·Na/(Na+Nd)',
+      `W  = ${(dep.W * 1e4).toFixed(3)} μm\nxp = ${(dep.xp * 1e4).toFixed(3)} μm\nxn = ${(dep.xn * 1e4).toFixed(3)} μm`);
+    html += eq('Peak Electric Field',
+      'Emax = qNd·xn / ε  =  qNa·xp / ε',
+      `Emax = ${dep.Emax.toExponential(3)} V/cm`);
+    html += eq('Drift–Diffusion Balance',
+      'Jnet = Jdrift + Jdiff = 0\nqμₚpE = qDp·dp/dx  [holes]\nqμₙnE = qDn·dn/dx  [elec.]',
+      `Equilibrium reached\nSingle Fermi level aligned`);
+  }
+
+  document.getElementById('eqPanel').innerHTML = html;
+}
+
+function eq(title, formula, value) {
+  return `<div class="eq-block">
+    <div class="eq-head">${title}</div>
+    <div class="eq-formula">${formula.replace(/\n/g,'<br>')}</div>
+    <div class="eq-val">${value.replace(/\n/g,'<br>')}</div>
+  </div>`;
+}
+
+function updateStatus() {
+  const msgs = [
+    `Separate <span class="hl-h">P-type</span> and <span class="hl-e">N-type</span> semiconductors, not yet in contact. <br><br>P-side: majority <span class="hl-h">holes</span> (p₀ ≈ Nₐ), minority electrons. <br>N-side: majority <span class="hl-e">electrons</span> (n₀ ≈ Nd), minority holes. <br><br>No electric field. Each region is charge-neutral.`,
+    `Junction formed. Carriers diffuse down concentration gradient: <span class="hl-h">holes</span> drift <span class="hl">P → N</span>, <span class="hl-e">electrons</span> drift <span class="hl">N → P</span>.<br><br>Recombination near junction exposes ionized donors (+) and acceptors (−). <br>Growing space-charge creates built-in <span class="hl">E-field</span> opposing diffusion (drift).`,
+    `<span class="hl">Thermal equilibrium</span> established.<br><br>Drift current and diffusion current cancel exactly: <span class="hl">J_net = 0</span>.<br>Fermi level is <span class="hl">flat</span> across the junction.<br>Depletion region is fully formed and stable.`
+  ];
+  document.getElementById('statusText').innerHTML = msgs[phase];
+  [0, 1, 2].forEach(i => {
+    document.getElementById('pd' + i).className = 'pdot' + (i === phase ? ' on' : '');
+  });
+
+  const titles = [
+    'P–N Junction — Minority Carrier 형성',
+    'Depletion Region 형성',
+    'Thermal Equilibrium — 전기력 = 확산력'
+  ];
+  document.getElementById('mainTitle').textContent = titles[phase];
+
+  document.querySelectorAll('.nav-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === phase);
+  });
+}
+
+/* ────────────────────────────────────────────
+   ANIMATION
+──────────────────────────────────────────── */
+function step(ts) {
+  if (!playing) return;
+  const dt = Math.min((ts - lastTs) / 1000, .05);
+  lastTs = ts;
+
+  if (phase === 1) {
+    prog = Math.min(1, prog + dt * .07);
+
+    const W   = MC.width, H = MC.height;
+    const mid = W / 2, mg = 12;
+
+    const dep2   = getDepl(params.Na, params.Nd, params.T);
+    const xpPx2  = Math.min(dep2.xp * DEPL_SCALE * prog, mid * .78);
+    const xnPx2  = Math.min(dep2.xn * DEPL_SCALE * prog, (W - mid) * .78);
+    const depL2  = mid - xpPx2;
+    const depR2  = mid + xnPx2;
+
+    // ── Spawn crossers for newly eligible ions ──
+    ions.forEach(ion => {
+      if (ion.exposed || ion.crosserSpawned) return;
+      if (prog >= ion.threshold) {
+        ion.crosserSpawned = true;
+        const jitter = (Math.random() - .5) * 24;
+        if (ion.type === 'donor') {
+          // Hole crosses from P-side into N depletion → targets donor ion
+          crossers.push(new Crosser(depL2 + 4, ion.y + jitter, 'hole', ion));
+        } else {
+          // Electron crosses from N-side into P depletion → targets acceptor ion
+          crossers.push(new Crosser(depR2 - 4, ion.y + jitter, 'electron', ion));
+        }
+      }
+    });
+
+    // ── Update crossers ──
+    crossers.forEach(c => {
+      if (!c.alive) return;
+      const dx = c.target.x - c.x, dy = c.target.y - c.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > 1) { c.vx += dx / dist * 1.4; c.vy += dy / dist * 0.7; }
+      c.vx += (Math.random() - .5) * 0.18;
+      c.vy += (Math.random() - .5) * 0.18;
+      c.vx *= 0.87; c.vy *= 0.87;
+      c.x += c.vx; c.y += c.vy;
+      // Reached target?
+      if (dist < c.r + 7) {
+        c.alive = false;
+        c.target.exposed = true;
+        recombFlashes.push({
+          x: c.x, y: c.y, r: 3, alpha: 1.0,
+          color: c.type === 'hole' ? '#ff8844' : '#44ccff',
+          glow:  c.type === 'hole' ? 'rgba(255,120,40,.45)' : 'rgba(40,190,255,.45)'
+        });
+      }
+    });
+    crossers = crossers.filter(c => c.alive);
+
+    particles.forEach(p => {
+      if (!p.alive) return;
+
+      // Brownian thermal noise
+      p.vx += (Math.random() - .5) * .28;
+      p.vy += (Math.random() - .5) * .28;
+      p.vx *= .86; p.vy *= .86;
+
+      // ── Diffusion: pull toward depletion boundary ──
+      if (p.type === 'hole') {
+        // Holes attracted to depL (left depletion boundary)
+        p.vx += (depL2 - p.x) * 0.022;
+
+        // Hard wall at depletion boundary — holes cannot enter depletion zone
+        if (p.x > depL2 - p.r) {
+          p.x = depL2 - p.r;
+          p.vx = -Math.abs(p.vx) * 0.45;
+          // Recombination event at boundary (a few carriers recombine here)
+          if (Math.random() < 0.018) {
+            p.alpha -= 0.09;
+          }
+        }
+      } else { // electron
+        // Electrons attracted to depR (right depletion boundary)
+        p.vx += (depR2 - p.x) * 0.022;
+
+        if (p.x < depR2 + p.r) {
+          p.x = depR2 + p.r;
+          p.vx = Math.abs(p.vx) * 0.45;
+          if (Math.random() < 0.018) {
+            p.alpha -= 0.09;
+          }
+        }
+      }
+
+      // ── Recombination: fade → flash ──
+      if (p.alpha <= 0) {
+        p.alive = false;
+        recombFlashes.push({
+          x: p.x, y: p.y, r: 2, alpha: 1.0,
+          color: p.type === 'hole' ? '#ff7070' : '#70ccff',
+          glow:  p.type === 'hole' ? 'rgba(255,80,80,.35)' : 'rgba(80,200,255,.35)'
+        });
+      }
+
+      p.x += p.vx; p.y += p.vy;
+
+      // Outer bounds
+      if (p.y < mg) { p.y = mg; p.vy *= -1; }
+      if (p.y > H - mg) { p.y = H - mg; p.vy *= -1; }
+      if (p.x < mg) { p.x = mg; p.vx = Math.abs(p.vx); }
+      if (p.x > W - mg) { p.x = W - mg; p.vx = -Math.abs(p.vx); }
+    });
+
+    if (prog >= 1) {
+      prog = 1; phase = 2; playing = false;
+      document.getElementById('playBtn').textContent = '▶ Play';
+      updateStatus();
+    }
+
+  } else if (phase === 0) {
+    // Brownian only, keep majority carriers in their regions
+    const W   = MC.width, H = MC.height;
+    const mid = W / 2, mg = 8;
+    particles.forEach((p, idx) => {
+      if (!p.alive) return;
+      p.vx += (Math.random() - .5) * .18;
+      p.vy += (Math.random() - .5) * .18;
+      p.vx *= .88; p.vy *= .88;
+      p.x += p.vx; p.y += p.vy;
+      if (p.y < mg) { p.y = mg; p.vy *= -1; }
+      if (p.y > H - mg) { p.y = H - mg; p.vy *= -1; }
+      if (p.x < mg) { p.x = mg; p.vx = Math.abs(p.vx); }
+      if (p.x > W - mg) { p.x = W - mg; p.vx = -Math.abs(p.vx); }
+      // Keep majority particles in their region
+      const isMajority = (p.type === 'hole' && p.x < mid) || (p.type === 'electron' && p.x > mid);
+      if (isMajority) {
+        if (p.type === 'hole' && p.x > mid - 14) { p.x = mid - 14; p.vx = -Math.abs(p.vx); }
+        if (p.type === 'electron' && p.x < mid + 14) { p.x = mid + 14; p.vx = Math.abs(p.vx); }
+      }
+    });
+  }
+
+  draw();
+  rafId = requestAnimationFrame(step);
+}
+
+/* ────────────────────────────────────────────
+   MINORITY CARRIER DENSITY GRAPH
+   Shows n_p(x) and p_n(x) with exponential
+   decay from depletion edges (like reference)
+──────────────────────────────────────────── */
+function drawConc() {
+  const W = CC.width, H = CC.height;
+  const ctx = cctx;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const padL = 44, padR = 10, padT = 18, padB = 28;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const mid = padL + pw / 2;  // x=0 (junction) is always at center
+
+  const { Na, Nd, T } = params;
+  const ni   = getNi(T);
+  const dep  = getDepl(Na, Nd, T);
+  const n_p0 = ni * ni / Na;          // minority electrons in P
+  const p_n0 = ni * ni / Nd;          // minority holes in N
+
+  // ── Depletion boundaries in plot pixels ──
+  // The depletion region is centered at mid.
+  // Scale: each side covers pw/2 pixels.
+  // Physical range shown: ±3× max(xp, xn) to keep depletion prominent.
+  const xpPhys = dep.xp || 1e-6;     // cm
+  const xnPhys = dep.xn || 1e-6;
+  const halfRange = Math.max(xpPhys, xnPhys) * 3.5; // cm shown on each side
+  const physToPx = (pw / 2) / halfRange;             // px per cm
+
+  const xpPx = Math.min(xpPhys * physToPx * prog, pw / 2 * .82);
+  const xnPx = Math.min(xnPhys * physToPx * prog, pw / 2 * .82);
+  const depL = mid - xpPx;
+  const depR = mid + xnPx;
+
+  // Peak minority carrier density at depletion edge
+  // Grows visually to 100× equilibrium value to show the gradient clearly
+  const np_peak = n_p0 * (1 + prog * 99);
+  const pn_peak = p_n0 * (1 + prog * 99);
+
+  // Visual diffusion length: 22% of half-plot-width
+  const Ldiff = pw * 0.22;
+
+  // ── Log-scale y — zoomed to minority carrier region (max 5 decades) ──
+  const logBase = Math.log10(Math.max(Math.min(n_p0, p_n0), 1));
+  const logMin  = logBase - 0.8;
+  const logMax  = Math.min(Math.log10(Math.max(np_peak, pn_peak)) + 0.5, logBase + 4.5);
+  const logRange = Math.max(logMax - logMin, 1);
+  const cToY = c => padT + ph * (1 - (Math.log10(Math.max(c, Math.pow(10, logMin - 0.5))) - logMin) / logRange);
+
+  // ── Grid + Y ticks (every decade) ──
+  for (let e = Math.ceil(logMin); e <= Math.floor(logMax); e += 1) {
+    const y = cToY(Math.pow(10, e));
+    if (y < padT - 2 || y > H - padB + 2) continue;
+    ctx.strokeStyle = 'rgba(100,120,180,.15)'; ctx.lineWidth = .5; ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#556688'; ctx.font = '8px monospace'; ctx.textAlign = 'right';
+    ctx.fillText(`10^${e}`, padL - 3, y + 3);
+  }
+
+  // ── Axes ──
+  ctx.strokeStyle = '#8899bb'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB);
+  ctx.lineTo(padL + pw, H - padB); ctx.stroke();
+
+  ctx.fillStyle = '#556688'; ctx.font = '8px monospace';
+  ctx.textAlign = 'left'; ctx.fillText('cm⁻³', 0, padT + 8);
+
+  // ── Baseline dashed lines (n_p0, p_n0) ──
+  const np0Y = cToY(n_p0), pn0Y = cToY(p_n0);
+  ctx.setLineDash([4, 5]); ctx.lineWidth = .9;
+  ctx.strokeStyle = 'rgba(17,102,204,.45)';
+  ctx.beginPath(); ctx.moveTo(padL, np0Y); ctx.lineTo(mid - xpPx - 2, np0Y); ctx.stroke();
+  ctx.strokeStyle = 'rgba(180,30,50,.45)';
+  ctx.beginPath(); ctx.moveTo(mid + xnPx + 2, pn0Y); ctx.lineTo(padL + pw, pn0Y); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // ── Build profiles ──
+  const steps = 200;
+
+  // n_p(x): minority electrons — only in P-side and drops to 0 in depletion
+  ctx.strokeStyle = '#1166cc'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i <= steps; i++) {
+    const px = padL + (i / steps) * pw;
+    let val;
+    if (px <= depL) {
+      // P neutral region: exponential decay away from depletion edge
+      const distFromEdge = depL - px;  // px from depletion boundary
+      val = n_p0 + (np_peak - n_p0) * Math.exp(-distFromEdge / Ldiff);
+    } else if (px < depR) {
+      // Depletion zone: very small
+      val = n_p0 * 0.02;
+    } else {
+      val = null; // not shown in N region (this is P minority)
+    }
+    if (val === null) { started = false; continue; }
+    const y = cToY(val);
+    if (!started) { ctx.moveTo(px, y); started = true; } else { ctx.lineTo(px, y); }
+  }
+  ctx.stroke();
+
+  // p_n(x): minority holes — only in N-side
+  ctx.strokeStyle = '#cc2244'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); started = false;
+  for (let i = 0; i <= steps; i++) {
+    const px = padL + (i / steps) * pw;
+    let val;
+    if (px >= depR) {
+      // N neutral region: exponential decay away from depletion edge
+      const distFromEdge = px - depR;
+      val = p_n0 + (pn_peak - p_n0) * Math.exp(-distFromEdge / Ldiff);
+    } else if (px > depL) {
+      val = p_n0 * 0.02;
+    } else {
+      val = null;
+    }
+    if (val === null) { started = false; continue; }
+    const y = cToY(val);
+    if (!started) { ctx.moveTo(px, y); started = true; } else { ctx.lineTo(px, y); }
+  }
+  ctx.stroke();
+
+  // ── Boundary & junction markers ──
+  ctx.setLineDash([3, 4]); ctx.lineWidth = .9;
+  // Junction x=0
+  ctx.strokeStyle = 'rgba(120,140,200,.35)';
+  ctx.beginPath(); ctx.moveTo(mid, padT); ctx.lineTo(mid, H - padB); ctx.stroke();
+  if (prog > 0.05) {
+    // -xp
+    ctx.strokeStyle = 'rgba(110,30,160,.6)';
+    ctx.beginPath(); ctx.moveTo(depL, padT); ctx.lineTo(depL, H - padB); ctx.stroke();
+    // xn
+    ctx.strokeStyle = 'rgba(20,90,200,.6)';
+    ctx.beginPath(); ctx.moveTo(depR, padT); ctx.lineTo(depR, H - padB); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // ── X-axis labels ──
+  ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(80,90,160,.7)';
+  ctx.fillText('x=0', mid, H - padB + 10);
+  if (prog > 0.05) {
+    ctx.fillStyle = 'rgba(100,30,150,.8)';
+    ctx.fillText('-xₚ', depL, H - padB + 10);
+    ctx.fillStyle = 'rgba(20,80,190,.8)';
+    ctx.fillText('xₙ', depR, H - padB + 10);
+    // Physical values
+    const xpUM = (dep.xp * prog * 1e4).toFixed(3);
+    const xnUM = (dep.xn * prog * 1e4).toFixed(3);
+    ctx.fillStyle = '#556688'; ctx.font = '7px monospace';
+    ctx.fillText(`${xpUM}μm`, depL, H - padB + 19);
+    ctx.fillText(`${xnUM}μm`, depR, H - padB + 19);
+  }
+
+  // ── Curve labels ──
+  ctx.font = '9px monospace';
+  ctx.fillStyle = '#1166cc'; ctx.textAlign = 'left';
+  ctx.fillText('nₚ(x)', padL + 3, cToY(n_p0 * 8));
+  ctx.fillStyle = '#cc2244'; ctx.textAlign = 'right';
+  ctx.fillText('pₙ(x)', padL + pw - 3, cToY(p_n0 * 8));
+
+  // n_p0, p_n0 labels
+  ctx.font = '7px monospace';
+  ctx.fillStyle = 'rgba(17,102,204,.7)'; ctx.textAlign = 'left';
+  ctx.fillText('nₚ₀', padL + 2, np0Y - 3);
+  ctx.fillStyle = 'rgba(180,30,50,.7)'; ctx.textAlign = 'right';
+  ctx.fillText('pₙ₀', padL + pw - 2, pn0Y - 3);
+
+  // Region labels
+  ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(100,40,180,.6)'; ctx.fillText('P', padL + xpPx * .4, padT + 10);
+  ctx.fillStyle = 'rgba(20,90,190,.6)';  ctx.fillText('N', padL + pw - xnPx * .4, padT + 10);
+  if (prog > 0.1) {
+    ctx.fillStyle = 'rgba(80,80,160,.4)'; ctx.fillText('depl.', mid, padT + 10);
+  }
+
+  // Graph title
+  ctx.fillStyle = '#556688'; ctx.font = '7px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('Minority Carrier Density', padL, padT - 4);
+}
+
+function draw() {
+  drawMain();
+  drawBand();
+  drawConc();
+  updateEqs();
+  updateStatus();
+}
+
+/* ────────────────────────────────────────────
+   UI CONTROLS
+──────────────────────────────────────────── */
+function togglePlay() {
+  if (phase === 2 && prog >= 1) { resetSim(); return; }
+  playing = !playing;
+  const btn = document.getElementById('playBtn');
+  if (playing) {
+    btn.textContent = '⏸ Pause';
+    lastTs = performance.now();
+    rafId  = requestAnimationFrame(step);
+    if (phase === 0) { phase = 1; prog = 0; }
+  } else {
+    btn.textContent = '▶ Play';
+    if (rafId) cancelAnimationFrame(rafId);
+  }
+}
+
+function resetSim() {
+  playing = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  document.getElementById('playBtn').textContent = '▶ Play';
+  phase = 0; prog = 0; recombFlashes = []; crossers = [];
+  initParticles();
+  draw();
+}
+
+function showApplyVoltage() {
+  pnBiasParams.Na = params.Na;
+  pnBiasParams.Nd = params.Nd;
+  pnBiasParams.T  = params.T;
+  pnBiasParams.VF = 0;
+
+  document.getElementById('pn-sim').style.display      = 'none';
+  document.getElementById('pn-bias-sim').style.display = '';
+  pnBiasVisible = true;
+
+  pnBiasMode = 'forward';
+  document.getElementById('pbNaSlider').value = Math.log10(pnBiasParams.Na);
+  document.getElementById('pbNdSlider').value = Math.log10(pnBiasParams.Nd);
+  document.getElementById('pbTSlider').value  = pnBiasParams.T;
+  document.getElementById('pbVFSlider').value = 0;
+  document.getElementById('pbVRSlider').value = 0;
+  document.getElementById('pbFwdCtrl').style.display = '';
+  document.getElementById('pbRevCtrl').style.display = 'none';
+  pnBiasParams.VF = 0; pbVFTarget = 0;
+  pbAvalanche = []; pbAvalFlashes = [];
+  pbUpdateDisplays();
+  pbUpdateVBRDisplay();
+  // Defer resize/init to next frame so layout is computed first
+  if (pnBiasRafId) { cancelAnimationFrame(pnBiasRafId); pnBiasRafId = null; }
+  requestAnimationFrame(() => {
+    pbResizeCanvases();
+    pbInitParticles();
+    pbDraw();
+    pnBiasRafId = requestAnimationFrame(pnBiasLoop);
+  });
+}
+
+function showPnJunction() {
+  pnBiasVisible = false;
+  if (pnBiasRafId) { cancelAnimationFrame(pnBiasRafId); pnBiasRafId = null; }
+  document.getElementById('pn-bias-sim').style.display = 'none';
+  document.getElementById('pn-sim').style.display      = '';
+}
+
+function gotoPhase(p) {
+  playing = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  document.getElementById('playBtn').textContent = '▶ Play';
+  phase = p;
+  prog  = p === 0 ? 0 : p === 1 ? 0.5 : 1;
+  recombFlashes = []; crossers = [];
+  initParticles();
+  draw();
+}
+
+function onSlider() {
+  const na = parseFloat(document.getElementById('naSlider').value);
+  const nd = parseFloat(document.getElementById('ndSlider').value);
+  const t  = parseFloat(document.getElementById('tSlider').value);
+  params.Na = Math.pow(10, na);
+  params.Nd = Math.pow(10, nd);
+  params.T  = t;
+
+  const expStr = v => {
+    const e = Math.round(v); return `10^${e} cm⁻³`;
+  };
+  document.getElementById('naDisplay').textContent = expStr(na);
+  document.getElementById('ndDisplay').textContent = expStr(nd);
+  document.getElementById('tDisplay').textContent  = `${t} K`;
+
+  initParticles();
+  draw();
+}
+
+/* ────────────────────────────────────────────
+   BOOT
+──────────────────────────────────────────── */
+setTimeout(() => {
+  resize();
+  initParticles();
+  draw();
+}, 60);
+
+function goHome() {
+  if (mosPlaying) toggleMosPlay();
+  const overlay = document.getElementById('intro-overlay');
+  overlay.style.display = 'flex';
+  overlay.style.opacity = '0';
+  overlay.classList.remove('fade-out');
+  document.getElementById('start-btn').style.display    = '';
+  document.getElementById('start-btn').style.opacity    = '1';
+  document.getElementById('start-btn').style.transform  = '';
+  document.getElementById('device-grid').classList.add('hidden');
+  requestAnimationFrame(() => {
+    overlay.style.transition = 'opacity .4s ease';
+    overlay.style.opacity = '1';
+  });
+}
+
+function expandDevices() {
+  const btn = document.getElementById('start-btn');
+  const grid = document.getElementById('device-grid');
+  btn.style.transition = 'opacity .25s, transform .25s';
+  btn.style.opacity = '0';
+  btn.style.transform = 'scale(.9)';
+  setTimeout(() => {
+    btn.style.display = 'none';
+    grid.classList.remove('hidden');
+  }, 250);
+}
+
+function selectDevice(device) {
+  if (device !== 'pn' && device !== 'mosfet') return;
+  const overlay = document.getElementById('intro-overlay');
+  overlay.classList.add('fade-out');
+  setTimeout(() => {
+    overlay.style.display = 'none';
+    const isPn = device === 'pn';
+    document.getElementById('pn-sim').style.display       = isPn ? '' : 'none';
+    document.getElementById('pn-bias-sim').style.display  = 'none';
+    document.getElementById('mosfet-sim').style.display   = isPn ? 'none' : '';
+    document.getElementById('pn-nav').style.display    = isPn ? 'flex' : 'none';
+    document.getElementById('mos-nav').style.display   = isPn ? 'none' : 'flex';
+    if (!isPn) { initMos(); drawMos(); updateMosStatus(); updateMosEqs(); }
+  }, 500);
+}
+
+/* ════════════════════════════════════════════
+   MOS CAPACITOR — PHYSICS
+════════════════════════════════════════════ */
+let mosParams  = { Na: 1e17, tox: 10e-7, T: 300, VG: 0, VFB: 0 };
+let mosBgRafId = null;
+let mosVisible = false;
+let mosPhase   = 0;
+let mosPlaying = false;
+let mosRafId   = null;
+let mosLastTs  = 0;
+let mosHoles   = [];
+let mosInited  = false;
+
+function getMosDerived(Na, tox, T) {
+  const VFB  = mosParams ? (mosParams.VFB || 0) : 0;
+  const ni   = getNi(T);
+  const kTq  = KB * T / QE;
+  const phiF = kTq * Math.log(Na / ni);
+  const Cox  = EPS_OX / tox;
+  // VT defined where ψs = φF → surface becomes intrinsic (Ei_surface = EFs)
+  const Wd_t   = Math.sqrt(2 * EPS * phiF / (QE * Na));   // Wd at threshold
+  const Wd_max = Math.sqrt(4 * EPS * phiF / (QE * Na));   // Wd at strong inversion
+  const VT   = VFB + phiF + QE * Na * Wd_t / Cox;
+  return { phiF, Cox, Wd_t, Wd_max, VFB, VT, ni, kTq };
+}
+
+function getMosSurface(VG, Na, tox, T) {
+  const d = getMosDerived(Na, tox, T);
+  const { phiF, Cox, VFB, VT, Wd_max } = d;
+  const Veff = VG - VFB;
+  if (Math.abs(Veff) < 0.05) {
+    return { mode: 'flatband', psi_s: 0, Wd: 0, Qinv: 0, ...d };
+  }
+  if (Veff < 0) {
+    return { mode: 'accumulation', psi_s: Math.max(Veff, -0.8), Wd: 0, Qinv: 0, ...d };
+  }
+  // Analytical: u² + k·u − Veff = 0, u = √ψs
+  const k     = Math.sqrt(2 * EPS * QE * Na) / Cox;
+  const u     = (-k + Math.sqrt(k * k + 4 * Veff)) / 2;
+  const psi_s = u * u;
+  const Wd    = Math.min(Math.sqrt(2 * EPS * psi_s / (QE * Na)), Wd_max);
+  if (VG < VT) {
+    return { mode: 'depletion', psi_s, Wd, Qinv: 0, ...d };
+  }
+  return { mode: 'inversion', psi_s, Wd, Qinv: -Cox * (VG - VT), ...d };
+}
+
+/* ── Particles ── */
+function initMosHoles() {
+  mosHoles = [];
+  const C = document.getElementById('mosMainCanvas');
+  if (!C) return;
+  const W = C.width || 600, H = 360;
+  const gateH = H * 0.15, oxH = H * 0.08;
+  const semiTop = gateH + oxH;
+  for (let i = 0; i < 22; i++) {
+    mosHoles.push({
+      x: 20 + Math.random() * (W - 40),
+      y: semiTop + 30 + Math.random() * (H - semiTop - 40),
+      vx: (Math.random() - .5) * .4,
+      vy: (Math.random() - .5) * .4,
+      r: 8,
+    });
+  }
+}
+
+function updateMosHoles(semiTop, deplEdgeY, H, VG, mode, VT) {
+  const C  = document.getElementById('mosMainCanvas');
+  const W  = C ? C.width : 600;
+  const mg = 10;
+  const atThreshold = VT !== undefined && Math.abs(VG - VT) < 0.12;
+  mosHoles.forEach(h => {
+    h.vx += (Math.random() - .5) * .22;
+    h.vy += (Math.random() - .5) * .22;
+    h.vx *= .87; h.vy *= .87;
+
+    if (atThreshold) {
+      // VG ≈ VT: gentle push toward bulk so holes don't crowd near oxide
+      h.vy += 0.05;
+    } else if (mode === 'flatband') {
+      // VG = VFB: no net force, holes drift freely throughout bulk
+    } else if (mode === 'accumulation') {
+      // Holes attracted toward surface (VG < 0 → negative gate pulls holes up)
+      const targetY = semiTop + h.r + 6;
+      h.vy += (targetY - h.y) * 0.016 * Math.min(1, Math.abs(VG) * 0.6 + 0.2);
+    } else if (mode === 'depletion') {
+      // Holes gently pushed toward bulk
+      h.vy += 0.06;
+    } else {
+      // Inversion: strong push away from surface
+      h.vy += 0.18;
+    }
+
+    h.x += h.vx; h.y += h.vy;
+    if (h.x < mg)     { h.x = mg;     h.vx =  Math.abs(h.vx); }
+    if (h.x > W - mg) { h.x = W - mg; h.vx = -Math.abs(h.vx); }
+    if (h.y > H - mg) { h.y = H - mg; h.vy = -Math.abs(h.vy); }
+
+    // Top wall: holes can't enter oxide
+    const topWall = semiTop + h.r + 1;
+    if (h.y < topWall) { h.y = topWall; h.vy = Math.abs(h.vy); }
+
+    // Depletion edge wall (only when depleted/inverted)
+    if (mode !== 'accumulation' && h.y < deplEdgeY + h.r) {
+      h.y = deplEdgeY + h.r;
+      h.vy = Math.abs(h.vy) * .45 + .3;
+    }
+  });
+}
+
+/* ════════════════════════════════════════════
+   MOS CAPACITOR — DRAW
+════════════════════════════════════════════ */
+function drawMosMain() {
+  const C = document.getElementById('mosMainCanvas');
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const { Na, tox, T, VG } = mosParams;
+  const surf = getMosSurface(VG, Na, tox, T);
+  const { Wd, Wd_max, VFB, VT, mode, Qinv } = surf;
+
+  const gateH    = H * 0.15;
+  const oxH      = H * 0.08;
+  const semiTop  = gateH + oxH;
+  const semiH    = H - semiTop;
+  const WdPx     = Wd_max > 0 ? Math.min(Wd / Wd_max * semiH * 0.62, semiH * 0.84) : 0;
+  const deplEdgeY = semiTop + WdPx;
+
+  // ── Metal gate ──
+  const mg = ctx.createLinearGradient(0, 0, 0, gateH);
+  mg.addColorStop(0, '#9aaabb'); mg.addColorStop(1, '#6a7a8a');
+  ctx.fillStyle = mg; ctx.fillRect(0, 0, W, gateH);
+  ctx.strokeStyle = '#4a6070'; ctx.lineWidth = 1.2; ctx.strokeRect(0, 0, W, gateH);
+  ctx.fillStyle = '#1a2540'; ctx.font = 'bold 12px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText(`Metal Gate   VG = ${VG.toFixed(2)} V`, W / 2, gateH / 2 + 5);
+
+  // Gate charges: + when VG>0, − when VG<0
+  if (Math.abs(VG) > 0.05) {
+    const qa = Math.min(.95, Math.abs(VG) / (Math.abs(VT) + 0.5));
+    const sym = VG > 0 ? '+' : '−';
+    ctx.fillStyle = VG > 0 ? `rgba(200,80,20,${qa * .9})` : `rgba(20,80,200,${qa * .9})`;
+    ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+    for (let i = 1; i <= 7; i++) ctx.fillText(sym, W * i / 8, gateH - 7);
+  }
+
+  // ── Oxide ──
+  const og = ctx.createLinearGradient(0, gateH, 0, semiTop);
+  og.addColorStop(0, '#d8eef8'); og.addColorStop(1, '#c4e2f0');
+  ctx.fillStyle = og; ctx.fillRect(0, gateH, W, oxH);
+  ctx.strokeStyle = '#3a8aaa'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, gateH);   ctx.lineTo(W, gateH);   ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, semiTop); ctx.lineTo(W, semiTop); ctx.stroke();
+  ctx.fillStyle = '#1a5068'; ctx.font = '9px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText(`SiO₂   tox = ${(tox * 1e7).toFixed(0)} nm`, W / 2, gateH + oxH / 2 + 3);
+
+  // ── Semiconductor bulk ──
+  const bg = ctx.createLinearGradient(0, semiTop, 0, H);
+  bg.addColorStop(0, '#f5f0ff'); bg.addColorStop(1, '#ede5ff');
+  ctx.fillStyle = bg; ctx.fillRect(0, semiTop, W, semiH);
+
+  // Accumulation region: brighter tint near surface
+  if (mode === 'accumulation') {
+    const accH = Math.min(semiH * 0.35, 10 + Math.abs(VG) * 18);
+    const ag = ctx.createLinearGradient(0, semiTop, 0, semiTop + accH);
+    ag.addColorStop(0, 'rgba(220,80,60,.18)');
+    ag.addColorStop(1, 'rgba(220,80,60,0)');
+    ctx.fillStyle = ag; ctx.fillRect(0, semiTop, W, accH);
+  }
+
+  // ── Depletion region ──
+  if (WdPx > 1) {
+    const dg = ctx.createLinearGradient(0, semiTop, 0, deplEdgeY);
+    dg.addColorStop(0, 'rgba(80,100,210,.18)');
+    dg.addColorStop(1, 'rgba(80,100,210,.04)');
+    ctx.fillStyle = dg; ctx.fillRect(0, semiTop, W, WdPx);
+
+    const rows = Math.max(1, Math.min(8, Math.round(WdPx / 22)));
+    ctx.fillStyle = '#6633bb'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+    for (let r = 0; r < rows; r++) {
+      const cy = semiTop + (r + .5) * (WdPx / rows);
+      for (let c = 1; c <= 6; c++) ctx.fillText('−', W * c / 7, cy + 4);
+    }
+
+    const ea = Math.min(1, WdPx / 12);
+    ctx.strokeStyle = `rgba(80,100,200,${ea * .6})`; ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(0, deplEdgeY); ctx.lineTo(W, deplEdgeY); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(70,90,190,.85)'; ctx.font = '9px Segoe UI'; ctx.textAlign = 'right';
+    ctx.fillText(`Wd = ${(Wd * 1e7).toFixed(1)} nm`, W - 8, deplEdgeY - 5);
+  }
+
+  // ── Inversion layer ──
+  if (mode === 'inversion') {
+    const invH = Math.min(16, 5 + Math.abs(Qinv) / 4e-8 * 11);
+    const ig = ctx.createLinearGradient(0, semiTop, 0, semiTop + invH + 6);
+    ig.addColorStop(0, 'rgba(20,100,220,.85)');
+    ig.addColorStop(1, 'rgba(20,100,220,0)');
+    ctx.fillStyle = ig; ctx.fillRect(0, semiTop, W, invH + 6);
+    ctx.fillStyle = 'rgba(10,80,210,.92)';
+    ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center';
+    for (let i = 1; i <= 9; i++) ctx.fillText('−', W * i / 10, semiTop + invH / 2 + 4);
+    ctx.fillStyle = '#0a50cc'; ctx.font = '8px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText('Inversion Layer (e⁻)', 6, semiTop + invH + 14);
+  }
+
+  // ── Holes ──
+  mosHoles.forEach(h => {
+    const g = ctx.createRadialGradient(h.x - 2, h.y - 2, 0, h.x, h.y, h.r);
+    g.addColorStop(0, '#ffbbbb'); g.addColorStop(1, '#cc2020');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#aa1010'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center'; ctx.fillText('+', h.x, h.y + 3);
+  });
+
+  // Accumulation: show arrow indicating holes piling up
+  if (mode === 'accumulation' && Math.abs(VG) > 0.2) {
+    const arrowY = semiTop + 28;
+    ctx.strokeStyle = 'rgba(180,40,20,.65)'; ctx.lineWidth = 1.5;
+    ctx.fillStyle   = 'rgba(180,40,20,.65)';
+    const ax = W / 2;
+    ctx.beginPath(); ctx.moveTo(ax, arrowY + 14); ctx.lineTo(ax, arrowY);
+    ctx.lineTo(ax - 5, arrowY + 7); ctx.moveTo(ax, arrowY); ctx.lineTo(ax + 5, arrowY + 7);
+    ctx.stroke();
+    ctx.font = '8px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('h⁺ accumulate', ax, arrowY + 26);
+  }
+
+  // Depletion: arrow showing holes pushed away
+  if (mode === 'depletion' && WdPx > 20) {
+    ctx.strokeStyle = 'rgba(80,60,180,.65)'; ctx.lineWidth = 1.5;
+    ctx.fillStyle   = 'rgba(80,60,180,.65)';
+    const ax = W / 2, ay = deplEdgeY + 20;
+    ctx.beginPath(); ctx.moveTo(ax, ay - 12); ctx.lineTo(ax, ay);
+    ctx.lineTo(ax - 5, ay - 7); ctx.moveTo(ax, ay); ctx.lineTo(ax + 5, ay - 7);
+    ctx.stroke();
+    ctx.font = '8px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('h⁺ pushed out', ax, ay + 12);
+  }
+
+  // P-Si label
+  ctx.fillStyle = '#6040a0'; ctx.font = '10px Segoe UI'; ctx.textAlign = 'right';
+  ctx.fillText('P-type Si  (Na = 10^' + Math.round(Math.log10(Na)) + ' cm⁻³)', W - 8, H - 8);
+
+}
+
+function drawMosBand() {
+  const C = document.getElementById('mosBandCanvas');
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+  const { Na, tox, T, VG } = mosParams;
+  const surf = getMosSurface(VG, Na, tox, T);
+  const { phiF, psi_s, Wd, Wd_max, mode } = surf;
+
+  const padL = 14, padR = 36, padT = 22, padB = 26;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const metaW = pw * 0.14, oxW = pw * 0.11, semiW = pw - metaW - oxW;
+  const metaX = padL, oxX = padL + metaW, semiX = oxX + oxW;
+
+  // Region backgrounds
+  ctx.fillStyle = 'rgba(90,110,140,.09)';
+  ctx.fillRect(metaX, padT, metaW, ph);
+  ctx.fillStyle = 'rgba(60,160,200,.08)';
+  ctx.fillRect(oxX, padT, oxW, ph);
+
+  // Energy axis values (EFs = 0 reference)
+  const Ei_b = phiF;          // Ei bulk above EFs by phiF
+  const Ec_b = Ei_b + EG / 2;
+  const Ev_b = Ei_b - EG / 2;
+  const Efm  = surf.VFB + VG; // metal Fermi relative to EFs
+
+  const eMax = Math.max(Ec_b + Math.max(psi_s, 0) + 0.35, Efm + 0.3, 0.25);
+  const eMin = Math.min(Ev_b - 0.25, -0.15);
+  const eRange = eMax - eMin;
+  const eToY = e => padT + ph * (1 - (e - eMin) / eRange);
+
+  // WdFrac = fraction of semiW occupied by depletion region (visual)
+  const WdFrac = Wd_max > 0 ? Math.min(Wd / Wd_max * 0.72, 0.80) : 0;
+  // Parabolic band bending toward surface
+  const shift = f => {
+    if (psi_s <= 0 || WdFrac <= 0 || f > WdFrac) return 0;
+    const t = 1 - f / WdFrac;
+    return -psi_s * t * t;
+  };
+  // Ei surface value (at f=0)
+  const Ei_surf = Ei_b + shift(0);  // = Ei_b - psi_s
+
+  // Region divider lines
+  ctx.strokeStyle = 'rgba(100,120,160,.25)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(oxX, padT); ctx.lineTo(oxX, padT + ph); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(semiX, padT); ctx.lineTo(semiX, padT + ph); ctx.stroke();
+
+  // ── Band lines ──
+  const drawBandLine = (E_bulk, color, lbl, dashed) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    if (dashed) ctx.setLineDash([5, 4]); else ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const f = i / 120;
+      const px = semiX + f * semiW;
+      const py = eToY(E_bulk + shift(f));
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = color; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
+    ctx.fillText(lbl, padL + pw + 4, eToY(E_bulk) + 3);
+  };
+
+  drawBandLine(Ec_b, '#1166cc', 'Ec');
+  drawBandLine(Ev_b, '#cc2244', 'Ev');
+
+  // Ei (dashed, medium gray)
+  ctx.strokeStyle = '#8888aa'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 5]);
+  ctx.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const f = i / 120;
+    const px = semiX + f * semiW;
+    const py = eToY(Ei_b + shift(f));
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#6666aa'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('Ei', padL + pw + 4, eToY(Ei_b) + 3);
+
+  // EFs — semiconductor Fermi (flat, dashed amber)
+  ctx.strokeStyle = '#aa7700'; ctx.lineWidth = 1.7; ctx.setLineDash([7, 3]);
+  ctx.beginPath(); ctx.moveTo(semiX, eToY(0)); ctx.lineTo(padL + pw, eToY(0)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#aa7700'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('EFs', padL + pw + 4, eToY(0) + 3);
+
+  // EFm — metal Fermi (flat in metal region, dashed purple)
+  ctx.strokeStyle = '#6633aa'; ctx.lineWidth = 1.7; ctx.setLineDash([7, 3]);
+  ctx.beginPath(); ctx.moveTo(metaX + 2, eToY(Efm)); ctx.lineTo(oxX, eToY(Efm)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#6633aa'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('EFm', metaX + 2, eToY(Efm) - 5);
+
+  // Oxide slope line (Ec through oxide)
+  if (Math.abs(VG) > 0.05) {
+    ctx.strokeStyle = 'rgba(50,150,100,.45)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(oxX, eToY(Efm)); ctx.lineTo(semiX, eToY(Ec_b + shift(0))); ctx.stroke();
+  }
+
+  // ψs annotation (bracket)
+  if (psi_s > 0.04) {
+    const surfEc = eToY(Ec_b - psi_s);
+    const bulkEc = eToY(Ec_b);
+    const ax = semiX + 11;
+    ctx.strokeStyle = '#2266cc'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax, surfEc); ctx.lineTo(ax, bulkEc);
+    ctx.moveTo(ax - 3, surfEc); ctx.lineTo(ax + 3, surfEc);
+    ctx.moveTo(ax - 3, bulkEc); ctx.lineTo(ax + 3, bulkEc);
+    ctx.stroke();
+    ctx.fillStyle = '#2266cc'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('qψs', ax, (surfEc + bulkEc) / 2 + 3);
+  }
+
+  // ── Threshold / Inversion annotations ──
+  const atThreshold = mode === 'inversion' || (Math.abs(psi_s - phiF) < 0.04 && psi_s > 0.01);
+  const Ei_surf_y = eToY(Ei_surf);
+  const EFs_y     = eToY(0);
+
+  if (mode === 'inversion') {
+    // Ei_surf < EFs → draw gap annotation at surface
+    const midY = (Ei_surf_y + EFs_y) / 2;
+    const annotX = semiX + 28;
+    // Vertical bracket
+    ctx.strokeStyle = '#cc3300'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(annotX, Ei_surf_y); ctx.lineTo(annotX, EFs_y);
+    ctx.moveTo(annotX - 3, Ei_surf_y); ctx.lineTo(annotX + 3, Ei_surf_y);
+    ctx.moveTo(annotX - 3, EFs_y);    ctx.lineTo(annotX + 3, EFs_y);
+    ctx.stroke();
+    // Label
+    ctx.fillStyle = '#cc3300'; ctx.font = 'bold 8px "Segoe UI",sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Ei < EFs', annotX + 5, midY + 3);
+    ctx.font = '7px monospace';
+    ctx.fillText('(inversion)', annotX + 5, midY + 12);
+  } else if (atThreshold && psi_s > 0.01) {
+    // Ei_surf ≈ EFs — mark crossing with dot + label
+    const dotX = semiX + 4;
+    const dotY = Ei_surf_y;  // should be close to EFs_y
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#dd6600'; ctx.fill();
+    ctx.strokeStyle = '#ff9933'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#aa5500'; ctx.font = 'bold 8px "Segoe UI",sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Ei = EFs', dotX + 7, dotY + 3);
+    ctx.font = '7px monospace';
+    ctx.fillText('(VG = VT)', dotX + 7, dotY + 12);
+  }
+
+  // Region labels
+  ctx.font = '9px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(70,90,130,.7)';  ctx.fillText('M',    metaX + metaW / 2, padT + 10);
+  ctx.fillStyle = 'rgba(40,140,180,.8)'; ctx.fillText('Ox',   oxX   + oxW   / 2, padT + 10);
+  ctx.fillStyle = 'rgba(80,60,160,.65)'; ctx.fillText('P-Si', semiX + semiW * .5, padT + 10);
+
+  // Axis labels
+  ctx.fillStyle = '#334477'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillText('Depth x →', padL + pw / 2, H - 4);
+  ctx.textAlign = 'left'; ctx.fillText('E (eV)', 0, padT + 8);
+}
+
+function drawMosCharge() {
+  const C = document.getElementById('mosChargeCanvas');
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+  const { Na, tox, T, VG } = mosParams;
+  const surf = getMosSurface(VG, Na, tox, T);
+  const { Wd, Wd_max, mode, Qinv } = surf;
+
+  const padL = 44, padR = 12, padT = 16, padB = 28;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const xMax = Wd_max * 1.6 || 1e-6;
+  const xToP = x => padL + (x / xMax) * pw;
+  const rhoMax = QE * Na * 1.8;
+  const yZero = padT + ph * 0.42;
+  const rhoToY = rho => yZero - (rho / rhoMax) * ph * 0.5;
+
+  // Axes
+  ctx.strokeStyle = '#334477'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB);
+  ctx.lineTo(padL + pw, H - padB); ctx.stroke();
+  ctx.strokeStyle = 'rgba(100,120,180,.3)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(padL, yZero); ctx.lineTo(padL + pw, yZero); ctx.stroke();
+
+  ctx.fillStyle = '#334477'; ctx.font = '8px monospace';
+  ctx.textAlign = 'left';  ctx.fillText('ρ', 2, padT + 8);
+  ctx.textAlign = 'center'; ctx.fillText('x →', padL + pw / 2, H - 4);
+  ctx.textAlign = 'right';
+  ctx.fillText('+', padL - 3, padT + 10);
+  ctx.fillText('0', padL - 3, yZero + 3);
+  ctx.fillText('−', padL - 3, H - padB - 4);
+
+  // Wd tick
+  if (Wd > 0) {
+    const xw = xToP(Wd);
+    ctx.strokeStyle = 'rgba(60,100,200,.4)'; ctx.lineWidth = .8; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(xw, padT); ctx.lineTo(xw, H - padB); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(60,100,200,.75)'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('Wd', xw, H - padB + 10);
+  }
+
+  // Depletion charge: -qNa from 0 to Wd
+  if (mode === 'depletion' || mode === 'inversion') {
+    const rho = -QE * Na;
+    const x0 = xToP(0), xW = xToP(Wd), ry = rhoToY(rho);
+    ctx.fillStyle = 'rgba(80,80,200,.13)'; ctx.fillRect(x0, ry, xW - x0, yZero - ry);
+    ctx.strokeStyle = '#5544cc'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(padL, yZero); ctx.lineTo(x0, yZero);
+    ctx.lineTo(x0, ry); ctx.lineTo(xW, ry);
+    ctx.lineTo(xW, yZero); ctx.lineTo(padL + pw, yZero);
+    ctx.stroke();
+    ctx.fillStyle = '#5544cc'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('−qNa', (x0 + xW) / 2, ry - 4);
+  }
+
+  // Inversion charge spike (electrons at surface)
+  if (mode === 'inversion' && Math.abs(Qinv) > 0) {
+    const spikeH = Math.min(ph * 0.38, Math.abs(Qinv) / (rhoMax * Wd_max) * pw * 0.45);
+    ctx.strokeStyle = '#1166cc'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(xToP(0), yZero); ctx.lineTo(xToP(0), yZero - spikeH); ctx.stroke();
+    ctx.fillStyle = '#1166cc'; ctx.font = '8px monospace'; ctx.textAlign = 'left';
+    ctx.fillText('Qi', xToP(0) + 3, yZero - spikeH - 3);
+  }
+
+  // Accumulation charge spike (holes at surface, positive ρ)
+  if (mode === 'accumulation') {
+    const spikeH = Math.min(ph * 0.3, 20 + Math.abs(surf.psi_s) * 60);
+    ctx.strokeStyle = '#cc3300'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(xToP(0), yZero); ctx.lineTo(xToP(0), yZero + spikeH); ctx.stroke();
+    ctx.fillStyle = '#cc3300'; ctx.font = '8px monospace'; ctx.textAlign = 'left';
+    ctx.fillText('Qacc', xToP(0) + 3, yZero + spikeH + 10);
+  }
+}
+
+function updateMosBanner() {
+  const el = document.getElementById('mosBanner');
+  if (!el) return;
+  const { Na, tox, T, VG } = mosParams;
+  const surf = getMosSurface(VG, Na, tox, T);
+  const d    = getMosDerived(Na, tox, T);
+  const { mode } = surf;
+  const atThreshold = Math.abs(VG - d.VT) < 0.12;
+
+  const cfg = {
+    flatband: {
+      title: '〰 Flat Band  (VG = VFB)',
+      desc:  'ψs = 0  |  밴드 굽힘 없음, 공핍층 없음, hole 균일 분포',
+      bg: '#f5f5f5', border: 'rgba(100,100,100,.3)', color: '#333344',
+    },
+    accumulation: {
+      title: '📌 Accumulation  (VG < VFB)',
+      desc:  'VG < VFB → E-field가 hole을 표면으로 끌어당김 (excess hole 축적)',
+      bg: '#fff0ee', border: 'rgba(180,40,20,.35)', color: '#880020',
+    },
+    depletion: {
+      title: '📌 Depletion  (VFB < VG < VT)',
+      desc:  'VG > 0 → hole이 표면에서 밀려남  |  Wd = √(2ε·ψs / qNa)',
+      bg: '#eef0ff', border: 'rgba(70,90,200,.35)', color: '#334499',
+    },
+    threshold: {
+      title: '📍 Threshold  (VG ≈ VT)',
+      desc:  'ψs = φF → Ei_surface = EFs  |  hole은 bulk에 분포, 반전층 형성 직전',
+      bg: '#f0f8ee', border: 'rgba(40,140,40,.35)', color: '#1a6020',
+    },
+    inversion: {
+      title: '⚡ Inversion  (VG ≥ VT)',
+      desc:  'ψs = φF → Ei_surface = EFs  |  반전층 (e⁻) 형성  Qi = −Cox(VG−VT)',
+      bg: '#e8f4ff', border: 'rgba(0,100,200,.35)', color: '#005599',
+    },
+  };
+  const key = atThreshold ? 'threshold' : mode;
+  const c = cfg[key] || cfg.depletion;
+
+  el.style.display    = 'block';
+  el.style.background = c.bg;
+  el.style.border     = `1px solid ${c.border}`;
+  el.style.color      = c.color;
+  el.innerHTML = `<strong>${c.title}</strong><br><span style="color:#334455;font-size:11px;">${c.desc}</span>`;
+}
+
+function drawMos() {
+  if (!document.getElementById('mosMainCanvas')) return;
+  drawMosMain();
+  drawMosBand();
+  drawMosCharge();
+  updateMosBanner();
+}
+
+/* ── Controls ── */
+function onMosSlider() {
+  mosParams.VG  = parseFloat(document.getElementById('vgSlider').value);
+  mosParams.Na  = Math.pow(10, parseFloat(document.getElementById('mosNaSlider').value));
+  mosParams.tox = parseFloat(document.getElementById('toxSlider').value) * 1e-7;
+  mosParams.T   = parseFloat(document.getElementById('mosTSlider').value);
+  mosParams.VFB = parseFloat(document.getElementById('vfbSlider').value);
+  document.getElementById('vgDisplay').textContent    = mosParams.VG.toFixed(2) + ' V';
+  document.getElementById('mosNaDisplay').textContent = '10^' + Math.log10(mosParams.Na).toFixed(1) + ' cm⁻³';
+  document.getElementById('toxDisplay').textContent   = (mosParams.tox * 1e7).toFixed(0) + ' nm';
+  document.getElementById('mosTDisplay').textContent  = mosParams.T + ' K';
+  document.getElementById('vfbDisplay').textContent   = mosParams.VFB.toFixed(2) + ' V';
+  updateMosPhaseFromVG();
+  updateMosStatus();
+  updateMosEqs();
+  drawMos();
+}
+
+function updateMosPhaseFromVG() {
+  const { VFB, VT } = getMosDerived(mosParams.Na, mosParams.tox, mosParams.T);
+  const newPhase = mosParams.VG >= VT ? 2 : mosParams.VG > VFB ? 1 : 0;
+  if (newPhase !== mosPhase) {
+    mosPhase = newPhase;
+    document.querySelectorAll('#mos-nav .nav-btn').forEach((b, i) => b.classList.toggle('active', i === mosPhase));
+  }
+}
+
+function mosGotoPhase(p) {
+  if (mosPlaying) toggleMosPlay();
+  mosPhase = p;
+  const d = getMosDerived(mosParams.Na, mosParams.tox, mosParams.T);
+  if (p === 0)      mosParams.VG = d.VFB;
+  else if (p === 1) mosParams.VG = d.VFB + (d.VT - d.VFB) * 0.45;
+  else              mosParams.VG = d.VT + 0.5;
+  mosParams.VG = Math.max(-3, Math.min(6, mosParams.VG));
+  document.getElementById('vgSlider').value = mosParams.VG;
+  document.getElementById('vgDisplay').textContent = mosParams.VG.toFixed(2) + ' V';
+  document.querySelectorAll('#mos-nav .nav-btn').forEach((b, i) => b.classList.toggle('active', i === p));
+  initMosHoles();
+  updateMosStatus(); updateMosEqs(); drawMos();
+}
+
+function toggleMosPlay() {
+  mosPlaying = !mosPlaying;
+  document.getElementById('mosPlayBtn').textContent = mosPlaying ? '⏸ Pause' : '▶ Play';
+  if (mosPlaying) { mosLastTs = 0; mosRafId = requestAnimationFrame(mosStep); }
+  else if (mosRafId) cancelAnimationFrame(mosRafId);
+}
+
+function resetMos() {
+  if (mosPlaying) toggleMosPlay();
+  mosParams.VG = 0;
+  document.getElementById('vgSlider').value = 0;
+  document.getElementById('vgDisplay').textContent = '0.00 V';
+  mosGotoPhase(0);
+}
+
+function mosStep(ts) {
+  if (!mosPlaying) return;
+  const dt = Math.min((ts - (mosLastTs || ts)) / 1000, .05);
+  mosLastTs = ts;
+  const d = getMosDerived(mosParams.Na, mosParams.tox, mosParams.T);
+  const target = d.VT + 1.5;
+  if (mosParams.VG < target) {
+    mosParams.VG = Math.min(mosParams.VG + dt * 0.55, target);
+    mosParams.VG = Math.max(-3, Math.min(6, mosParams.VG));
+    document.getElementById('vgSlider').value = mosParams.VG;
+    document.getElementById('vgDisplay').textContent = mosParams.VG.toFixed(2) + ' V';
+    const surf = getMosSurface(mosParams.VG, mosParams.Na, mosParams.tox, mosParams.T);
+    const C = document.getElementById('mosMainCanvas');
+    const H = C ? C.height : 360;
+    const gateH = H * 0.15, oxH = H * 0.08;
+    const semiTop = gateH + oxH, semiH = H - semiTop;
+    const WdPx = d.Wd_max > 0 ? Math.min(surf.Wd / d.Wd_max * semiH * 0.62, semiH * 0.84) : 0;
+    updateMosHoles(semiTop, semiTop + WdPx, H, mosParams.VG, surf.mode, d.VT);
+    updateMosPhaseFromVG();
+    updateMosStatus(); updateMosEqs();
+    drawMos();
+    mosRafId = requestAnimationFrame(mosStep);
+  } else {
+    mosPlaying = false;
+    document.getElementById('mosPlayBtn').textContent = '▶ Play';
+  }
+}
+
+function updateMosStatus() {
+  const { Na, tox, T, VG } = mosParams;
+  const d    = getMosDerived(Na, tox, T);
+  const surf = getMosSurface(VG, Na, tox, T);
+  const mode = surf.mode;
+  [0, 1, 2].forEach(i => {
+    document.getElementById('mpd' + i).className = 'pdot' + (i === mosPhase ? ' on' : '');
+  });
+  const msgs = {
+    flatband:     `<span class="hl">Flat Band</span> 상태.<br><br>VG = VFB → ψs = 0, 밴드 굽힘 없음.<br>공핍층 없음, hole 균일 분포.<br><br>VFB = ${d.VFB.toFixed(2)} V`,
+    accumulation: `<span class="hl">Accumulation</span> 상태.<br><br>VG < VFB → 표면에 excess <span class="hl-h">hole</span> 축적.<br>밴드가 상향 굽힘.<br><br>VFB = ${d.VFB.toFixed(2)} V,  VT = ${d.VT.toFixed(3)} V`,
+    depletion:    `<span class="hl">Depletion</span> 상태.<br><br>VFB < VG < VT → 공핍층 성장.<br>고정 음전하 노출 (N⁻_a).<br><br>Wd = ${(surf.Wd * 1e7).toFixed(1)} nm<br>ψs = ${surf.psi_s.toFixed(3)} V`,
+    inversion:    `<span class="hl" style="color:#1166cc">Inversion</span> 상태.<br><br>VG ≥ VT → n채널 반전층 형성.<br>표면 전자 밀도 ≫ hole 밀도.<br><br>Qi = ${(Math.abs(surf.Qinv) * 100).toFixed(3)} nC/cm²<br>VT = ${d.VT.toFixed(3)} V`,
+  };
+  document.getElementById('mosStatusText').innerHTML = msgs[mode] || msgs.depletion;
+  const titles = ['MOS Capacitor — Flat Band', 'MOS Capacitor — Depletion', 'MOS Capacitor — Inversion'];
+  document.getElementById('mosTitle').textContent = titles[mosPhase];
+}
+
+function mosEq(title, formula, value) {
+  return `<div class="eq-block">
+    <div class="eq-head">${title}</div>
+    <div class="eq-formula">${formula.replace(/\n/g,'<br>')}</div>
+    <div class="eq-val">${value.replace(/\n/g,'<br>')}</div>
+  </div>`;
+}
+
+function updateMosEqs() {
+  const { Na, tox, T, VG } = mosParams;
+  const d    = getMosDerived(Na, tox, T);
+  const surf = getMosSurface(VG, Na, tox, T);
+  const { phiF, Cox, Wd_max, VT, ni } = d;
+  let html = '';
+  html += mosEq('Oxide Capacitance',
+    'Cox = ε_ox / tox',
+    `Cox = ${(Cox * 1e9 * 1e-4).toFixed(3)} fF/μm²\nε_ox = 3.9·ε₀`);
+  html += mosEq('Fermi Potential',
+    'φF = (kT/q)·ln(Na/ni)',
+    `φF = ${phiF.toFixed(4)} V\nni = ${(ni).toExponential(2)} cm⁻³`);
+  if (mosPhase === 0) {
+    html += mosEq('Flat Band Condition',
+      'VG = VFB  →  ψs = 0\nNo band bending, no depletion',
+      `VFB = ${d.VFB.toFixed(2)} V`);
+  } else if (mosPhase === 1) {
+    html += mosEq('Depletion Width',
+      'Wd = √(2ε·ψs / qNa)\nWd_max = √(4ε·φF / qNa)',
+      `Wd = ${(surf.Wd * 1e7).toFixed(2)} nm\nWd_max = ${(Wd_max * 1e7).toFixed(2)} nm`);
+    html += mosEq('Threshold Voltage',
+      'VT = VFB + 2φF + √(4ε·q·Na·φF) / Cox',
+      `VT = ${VT.toFixed(4)} V`);
+  } else {
+    html += mosEq('Inversion Charge',
+      'Qi = −Cox·(VG − VT)',
+      `Qi = ${(Math.abs(surf.Qinv) * 1e9 * 1e-4).toFixed(3)} nC/cm²`);
+    html += mosEq('Threshold Voltage',
+      'VT = VFB + 2φF + √(4ε·q·Na·φF) / Cox',
+      `VT = ${VT.toFixed(4)} V`);
+  }
+  document.getElementById('mosEqPanel').innerHTML = html;
+}
+
+function mosBgLoop() {
+  if (!mosVisible) return;
+  if (!mosPlaying) {
+    // Animate holes even when not playing a sweep
+    const C = document.getElementById('mosMainCanvas');
+    if (C) {
+      const H = C.height;
+      const gateH = H * 0.15, oxH = H * 0.08;
+      const semiTop = gateH + oxH;
+      const surf = getMosSurface(mosParams.VG, mosParams.Na, mosParams.tox, mosParams.T);
+      const d = getMosDerived(mosParams.Na, mosParams.tox, mosParams.T);
+      const WdPx = d.Wd_max > 0 ? Math.min(surf.Wd / d.Wd_max * (H - semiTop) * 0.62, (H - semiTop) * 0.84) : 0;
+      updateMosHoles(semiTop, semiTop + WdPx, H, mosParams.VG, surf.mode, d.VT);
+      drawMosMain();
+    }
+  }
+  mosBgRafId = requestAnimationFrame(mosBgLoop);
+}
+
+function initMos() {
+  if (mosInited) return;
+  mosInited = true;
+  mosVisible = true;
+  const resizeMos = () => {
+    const mC = document.getElementById('mosMainCanvas');
+    const bC = document.getElementById('mosBandCanvas');
+    const cC = document.getElementById('mosChargeCanvas');
+    if (!mC) return;
+    mC.width = mC.parentElement.clientWidth - 2; mC.height = 360;
+    bC.width = bC.parentElement.clientWidth - 2; bC.height = 210;
+    cC.width = bC.width; cC.height = 160;
+    initMosHoles(); drawMos();
+  };
+  window.addEventListener('resize', () => { clearTimeout(window._mosRt); window._mosRt = setTimeout(resizeMos, 80); });
+  setTimeout(resizeMos, 30);
+  mosGotoPhase(0);
+  mosBgRafId = requestAnimationFrame(mosBgLoop);
+}
+
+/* ════════════════════════════════════════════
+   MOSFET TRANSISTOR — PHYSICS
+════════════════════════════════════════════ */
+const MU_N = 400e-4; // m²/Vs — NMOS inversion layer mobility
+
+let mosfetParams  = { VGS: 0, VDS: 0, Na: 1e17, tox: 10e-7, T: 300, WL: 10, VFB: -1 };
+let mosfetElectrons = [];
+let mosfetInited  = false;
+let mosfetVisible = false;
+let mosfetBgRafId = null;
+
+function getMosfetDerived(p) {
+  const { Na, tox, T, VFB } = p;
+  const ni   = getNi(T);
+  const kTq  = KB * T / QE;
+  const phiF = kTq * Math.log(Na / ni);
+  const Cox  = EPS_OX / tox;
+  const gamma = Math.sqrt(2 * EPS * QE * Na) / Cox;          // body-effect coeff (V^0.5)
+  const VT   = VFB + 2 * phiF + gamma * Math.sqrt(2 * phiF); // standard MOSFET VT
+  const Wd_max = Math.sqrt(4 * EPS * phiF / (QE * Na));
+  return { phiF, Cox, gamma, VT, Wd_max, ni, kTq };
+}
+
+function getMosfetState(p) {
+  const { VGS, VDS, WL } = p;
+  const d = getMosfetDerived(p);
+  const { VT, Cox } = d;
+  if (VGS <= VT) return { region: 'cutoff', ID: 0, VT, VDS_sat: 0, Vov: 0, ...d };
+  const Vov    = VGS - VT;
+  const VDS_sat = Vov;
+  const k = MU_N * Cox * WL;
+  if (VDS < VDS_sat) {
+    return { region: 'linear',     ID: k * (Vov * VDS - VDS * VDS / 2), VT, VDS_sat, Vov, ...d };
+  }
+  return   { region: 'saturation', ID: k * Vov * Vov / 2,               VT, VDS_sat, Vov, ...d };
+}
+
+/* ── Electron particles ── */
+function initMosfetElectrons() {
+  mosfetElectrons = [];
+  for (let i = 0; i < 28; i++) {
+    mosfetElectrons.push({ t: Math.random() * 1.2, r: 2.5 + Math.random() });
+  }
+}
+
+function updateMosfetElectrons(state) {
+  if (state.region === 'cutoff' || mosfetParams.VDS < 0.02) { mosfetElectrons = []; return; }
+  if (mosfetElectrons.length === 0) initMosfetElectrons();
+  // Speed purely from ID — zero VDS → zero ID → electrons don't move
+  const speedScale = Math.min(4, Math.abs(state.ID) / 5e-6);
+  if (speedScale < 0.01) { mosfetElectrons = []; return; }
+  const base = 0.005 * speedScale;
+  mosfetElectrons.forEach(e => {
+    e.t += base * (0.7 + Math.random() * 0.6);
+    if (e.t > 1.25) e.t -= 1.25;
+  });
+}
+
+/* ── Draw — cross-section ── */
+function drawMosfetMain() {
+  const C = document.getElementById('mosfetMainCanvas');
+  if (!C) return;
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const state = getMosfetState(mosfetParams);
+  const { region, VT, Vov, Wd_max, phiF } = state;
+  const { VGS, VDS, VFB } = mosfetParams;
+
+  /* ── Geometry ── */
+  const gateL = W * 0.30, gateR = W * 0.70, gateW = gateR - gateL;
+  const gateMetH = H * 0.11, oxH = H * 0.065, surfY = H * 0.38;
+  const oxTop = surfY - oxH, gateTop = oxTop - gateMetH;
+  const nPlusH = H * 0.16, nBotY = surfY + nPlusH;
+  const srcCX = gateL / 2, drnCX = gateR + (W - gateR) / 2;
+  const cW = Math.min(gateL * 0.44, 22); // contact bar width
+
+  /* ── P-substrate ── */
+  const sbg = ctx.createLinearGradient(0, surfY, 0, H);
+  sbg.addColorStop(0, '#f0eaff'); sbg.addColorStop(1, '#e4daff');
+  ctx.fillStyle = sbg; ctx.fillRect(0, surfY, W, H - surfY);
+
+  /* ── Depletion region under gate ── */
+  let WdPx = 0;
+  if (VGS > VFB + 0.05) {
+    const frac = Math.min(1, Math.sqrt(Math.max(0, (VGS - VFB) / Math.max(0.01, VT - VFB))));
+    WdPx = frac * Math.min(H * 0.30, Wd_max * 3e8); // Wd_max (m) → pixels rough scale
+  }
+  if (WdPx > 3) {
+    const dg = ctx.createLinearGradient(0, surfY, 0, surfY + WdPx);
+    dg.addColorStop(0, 'rgba(80,60,210,.16)'); dg.addColorStop(1, 'rgba(80,60,210,.02)');
+    ctx.fillStyle = dg; ctx.fillRect(gateL, surfY, gateW, WdPx);
+    // Fixed negative charges
+    const rows = Math.max(1, Math.min(5, Math.round(WdPx / 22)));
+    ctx.fillStyle = '#5538bb'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+    for (let r = 0; r < rows; r++) {
+      const cy = surfY + (r + 0.5) * (WdPx / rows);
+      for (let c = 0; c < 5; c++) ctx.fillText('−', gateL + (c + 0.5) * (gateW / 5), cy + 4);
+    }
+    // Wd dashed line
+    ctx.strokeStyle = 'rgba(80,60,200,.35)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(gateL, surfY + WdPx); ctx.lineTo(gateR, surfY + WdPx); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(70,50,180,.7)'; ctx.font = '8px Segoe UI'; ctx.textAlign = 'right';
+    ctx.fillText(`Wd`, gateR - 4, surfY + WdPx - 3);
+  }
+
+  /* ── N+ Source (gray metal electrode) ── */
+  const srcG = ctx.createLinearGradient(0, surfY, 0, nBotY);
+  srcG.addColorStop(0, '#66bb88'); srcG.addColorStop(1, '#3a8858');
+  ctx.fillStyle = srcG; ctx.fillRect(0, surfY, gateL, nPlusH);
+  ctx.strokeStyle = '#226644'; ctx.lineWidth = 1; ctx.strokeRect(0, surfY, gateL, nPlusH);
+  // S label + voltage
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('S', gateL / 2, surfY + nPlusH * 0.42);
+  ctx.font = '9px Segoe UI';
+  ctx.fillText('VS = 0 V', gateL / 2, surfY + nPlusH * 0.72);
+
+  /* ── N+ Drain (green electrode) ── */
+  const drnG = ctx.createLinearGradient(0, surfY, 0, nBotY);
+  drnG.addColorStop(0, '#66bb88'); drnG.addColorStop(1, '#3a8858');
+  ctx.fillStyle = drnG; ctx.fillRect(gateR, surfY, W - gateR, nPlusH);
+  ctx.strokeStyle = '#226644'; ctx.lineWidth = 1; ctx.strokeRect(gateR, surfY, W - gateR, nPlusH);
+  // D label + voltage
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('D', drnCX, surfY + nPlusH * 0.42);
+  ctx.font = '9px Segoe UI';
+  ctx.fillText(`VDS = ${VDS.toFixed(2)} V`, drnCX, surfY + nPlusH * 0.72);
+
+  /* ── Channel (inversion layer) ── */
+  if (region !== 'cutoff' && Vov > 0) {
+    const maxCH = Math.min(H * 0.075, 28);
+    ctx.beginPath();
+    const nPts = 80;
+    // Top edge of channel (at surfY)
+    ctx.moveTo(gateL, surfY);
+    ctx.lineTo(gateR, surfY);
+    // Bottom edge: tapers toward drain
+    for (let i = nPts; i >= 0; i--) {
+      const f = i / nPts;
+      let Qfrac = region === 'linear'
+        ? Math.max(0, (Vov - VDS * f) / Vov)
+        : Math.max(0, 1 - f);
+      const ch = maxCH * Math.pow(Math.max(0, Qfrac), 0.6);
+      ctx.lineTo(gateL + f * gateW, surfY + ch);
+    }
+    ctx.closePath();
+    const cg = ctx.createLinearGradient(0, surfY, 0, surfY + maxCH);
+    cg.addColorStop(0, 'rgba(20,80,200,.92)');
+    cg.addColorStop(1, 'rgba(20,80,200,.08)');
+    ctx.fillStyle = cg; ctx.fill();
+    // "Channel" label
+    ctx.fillStyle = 'rgba(10,60,180,.8)'; ctx.font = '8px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('channel (e⁻)', gateL + gateW * 0.35, surfY + maxCH + 11);
+  }
+
+  /* ── Gate oxide ── */
+  const oxG = ctx.createLinearGradient(0, oxTop, 0, surfY);
+  oxG.addColorStop(0, '#cceef8'); oxG.addColorStop(1, '#b4e0f2');
+  ctx.fillStyle = oxG; ctx.fillRect(gateL, oxTop, gateW, oxH);
+  ctx.strokeStyle = '#3a8aaa'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(gateL, oxTop);  ctx.lineTo(gateR, oxTop);  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gateL, surfY);  ctx.lineTo(gateR, surfY);  ctx.stroke();
+  ctx.fillStyle = '#1a5068'; ctx.font = '8px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('SiO₂', gateL + gateW / 2, oxTop + oxH * 0.6 + 3);
+
+  /* ── Gate metal ── */
+  const gmG = ctx.createLinearGradient(0, gateTop, 0, oxTop);
+  gmG.addColorStop(0, '#9aaabb'); gmG.addColorStop(1, '#6a7a8a');
+  ctx.fillStyle = gmG; ctx.fillRect(gateL, gateTop, gateW, gateMetH);
+  ctx.strokeStyle = '#4a6070'; ctx.lineWidth = 1; ctx.strokeRect(gateL, gateTop, gateW, gateMetH);
+  ctx.fillStyle = '#1a2540'; ctx.font = 'bold 11px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText(`VGS = ${VGS.toFixed(2)} V  (VT = ${VT.toFixed(2)} V)`, gateL + gateW / 2, gateTop + gateMetH / 2 + 4);
+
+  // Gate charges on lower oxide interface
+  if (Math.abs(VGS - VFB) > 0.15) {
+    const sym = VGS > VFB ? '+' : '−';
+    const qa  = Math.min(0.9, Math.abs(VGS - VFB) * 0.3);
+    ctx.fillStyle = VGS > VFB ? `rgba(200,70,20,${qa})` : `rgba(20,70,200,${qa})`;
+    ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center';
+    for (let i = 1; i <= 7; i++) ctx.fillText(sym, gateL + i * (gateW / 8), oxTop + oxH - 3);
+  }
+
+  /* ── Metal contacts ── */
+  const mkGrad = (y1, y2) => { const g = ctx.createLinearGradient(0,y1,0,y2); g.addColorStop(0,'#aabbcc'); g.addColorStop(1,'#7a8a9a'); return g; };
+
+  // Source wire bar (no label — label is on electrode)
+  ctx.fillStyle = mkGrad(0, surfY); ctx.fillRect(srcCX - cW/2, 0, cW, surfY);
+  ctx.strokeStyle = '#4a6070'; ctx.lineWidth = 0.8; ctx.strokeRect(srcCX - cW/2, 0, cW, surfY);
+
+  // Drain wire bar (no label — label is on electrode)
+  ctx.fillStyle = mkGrad(0, surfY); ctx.fillRect(drnCX - cW/2, 0, cW, surfY);
+  ctx.strokeStyle = '#4a6070'; ctx.lineWidth = 0.8; ctx.strokeRect(drnCX - cW/2, 0, cW, surfY);
+
+  // Gate contact bar (above gate metal)
+  ctx.fillStyle = mkGrad(0, gateTop); ctx.fillRect(gateL + gateW/2 - cW/2, 0, cW, gateTop);
+  ctx.strokeStyle = '#4a6070'; ctx.lineWidth = 0.8; ctx.strokeRect(gateL + gateW/2 - cW/2, 0, cW, gateTop);
+  ctx.fillStyle = '#1a2540'; ctx.font = 'bold 11px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('G', gateL + gateW/2, 14);
+
+  /* ── Electrons ── */
+  const maxCH = Math.min(H * 0.075, 28);
+  mosfetElectrons.forEach(e => {
+    if (region === 'cutoff') return;
+    const t = e.t;
+    if (t <= 1) {
+      // Inside channel
+      const f = t;
+      let Qfrac = region === 'linear' ? Math.max(0,(Vov - VDS*f)/Vov) : Math.max(0, 1-f);
+      const ch = maxCH * Math.pow(Math.max(0.05, Qfrac), 0.6);
+      const ex = gateL + f * gateW;
+      const ey = surfY + 3 + Math.random() * 0; // jitter removed for clean look
+      const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, e.r + 1);
+      eg.addColorStop(0, '#aaddff'); eg.addColorStop(1, '#1166cc');
+      ctx.fillStyle = eg;
+      ctx.beginPath(); ctx.arc(ex, ey + Math.min(ch * 0.4, 8), e.r, 0, Math.PI * 2); ctx.fill();
+    } else if (region === 'saturation' && t > 1) {
+      // Post pinch-off: hot electrons fly to drain
+      const excess = (t - 1) / 0.25;
+      const ex = gateR + excess * (drnCX - gateR);
+      const ey = surfY + 4;
+      ctx.fillStyle = `rgba(80,150,255,${0.7 - excess * 0.5})`;
+      ctx.beginPath(); ctx.arc(Math.min(ex, drnCX - 4), ey, e.r * 0.8, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+
+  /* ── Pinch-off marker ── */
+  if (region === 'saturation') {
+    ctx.strokeStyle = 'rgba(200,80,20,.75)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(gateR, surfY - 8); ctx.lineTo(gateR, surfY + maxCH + 4); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#aa3300'; ctx.font = 'bold 8px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText('pinch-off', gateR + 4, surfY - 5);
+  }
+
+  /* ── Labels ── */
+  ctx.fillStyle = '#5040a0'; ctx.font = '8px Segoe UI'; ctx.textAlign = 'right';
+  ctx.fillText('P-Si  (Na = 10^' + Math.round(Math.log10(mosfetParams.Na)) + ' cm⁻³)', W - 6, H - 8);
+
+  /* ── Voltage direction arrow on drain side ── */
+  if (VDS > 0.1 && region !== 'cutoff') {
+    const ax = gateR + (W - gateR) * 0.55;
+    const ay1 = H * 0.72, ay2 = H * 0.85;
+    ctx.strokeStyle = 'rgba(180,60,20,.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(ax, ay1); ctx.lineTo(ax, ay2);
+    ctx.moveTo(ax - 4, ay1 + 7); ctx.lineTo(ax, ay1); ctx.lineTo(ax + 4, ay1 + 7);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(160,50,10,.7)'; ctx.font = '8px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('ID →', ax, ay2 + 11);
+  }
+}
+
+/* ── Draw — ID-VDS graph ── */
+function drawMosfetGraph() {
+  const C = document.getElementById('mosfetGraphCanvas');
+  if (!C) return;
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const padL = 52, padR = 44, padT = 14, padB = 38;
+  const pw = W - padL - padR, ph = H - padT - padB;
+
+  const d = getMosfetDerived(mosfetParams);
+  const { VT, Cox } = d;
+  const k = MU_N * Cox * mosfetParams.WL;
+
+  const VDS_max = 5;
+  // Family of VGS values above VT
+  const ovdrives = [0.5, 1.0, 1.5, 2.0, 2.5];
+  const curves = ovdrives.map(ov => ({ vgs: VT + ov, vov: ov })).filter(c => c.vov > 0);
+  const ID_max = k * Math.pow(Math.max(...ovdrives), 2) / 2 * 1.18;
+
+  const xP = v  => padL + (v  / VDS_max) * pw;
+  const yP = id => padT + ph * (1 - Math.min(id / ID_max, 1));
+
+  // Grid
+  ctx.strokeStyle = 'rgba(100,120,180,.13)'; ctx.lineWidth = 0.8;
+  for (let i = 0; i <= 5; i++) {
+    const x = padL + i * pw / 5;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+    const y = padT + i * ph / 5;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+  }
+
+  // Saturation boundary parabola: ID = k*(VDS)²/2
+  ctx.strokeStyle = 'rgba(180,100,20,.5)'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const vds = (i / 80) * VDS_max;
+    const id  = k * vds * vds / 2;
+    if (id > ID_max * 1.05) break;
+    i === 0 ? ctx.moveTo(xP(vds), yP(id)) : ctx.lineTo(xP(vds), yP(id));
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(160,80,0,.65)'; ctx.font = '7px Segoe UI'; ctx.textAlign = 'left';
+  ctx.fillText('VDS = Vov', xP(1.1), yP(k * 1.1 * 1.1 / 2) - 4);
+
+  // Curves
+  const palette = ['#c0d0ff','#90aaf0','#5580e0','#2060d0','#0040a8'];
+  curves.forEach(({ vgs, vov }, idx) => {
+    ctx.strokeStyle = palette[idx] || '#2060d0'; ctx.lineWidth = 1.8; ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const vds = (i / 120) * VDS_max;
+      const id  = vds < vov
+        ? k * (vov * vds - vds * vds / 2)
+        : k * vov * vov / 2;
+      i === 0 ? ctx.moveTo(xP(vds), yP(id)) : ctx.lineTo(xP(vds), yP(id));
+    }
+    ctx.stroke();
+    // label at right
+    const idSat = k * vov * vov / 2;
+    const ly = yP(idSat);
+    ctx.fillStyle = palette[idx] || '#2060d0'; ctx.font = '7.5px monospace'; ctx.textAlign = 'left';
+    ctx.fillText(`Vov=${vov.toFixed(1)}`, padL + pw + 3, Math.max(padT + 8, Math.min(padT + ph - 3, ly + 3)));
+  });
+
+  // Operating point
+  const op = getMosfetState(mosfetParams);
+  if (op.region !== 'cutoff') {
+    const px = xP(mosfetParams.VDS), py = yP(op.ID);
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ee2222'; ctx.fill();
+    ctx.strokeStyle = '#aa0000'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = '#334477'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + ph); ctx.lineTo(padL + pw, padT + ph); ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = '#334477'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillText('VDS (V)', padL + pw / 2, H - 4);
+  ctx.save(); ctx.translate(12, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('ID (A)', 0, 0); ctx.restore();
+
+  // Tick values
+  ctx.textAlign = 'center'; ctx.fillStyle = '#445566'; ctx.font = '7.5px monospace';
+  for (let i = 0; i <= 5; i++) ctx.fillText((i * VDS_max / 5).toFixed(1), xP(i * VDS_max / 5), padT + ph + 12);
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const id = i * ID_max / 4;
+    ctx.fillText(ftFmtID(id), padL - 3, yP(id) + 3);
+  }
+}
+
+/* ── Draw — Channel Potential Profile ── */
+function drawMosfetPot() {
+  const C = document.getElementById('mosfetPotCanvas');
+  if (!C) return;
+  const ctx = C.getContext('2d');
+  const W = C.width, H = C.height;
+  ctx.fillStyle = '#f0f4ff'; ctx.fillRect(0, 0, W, H);
+
+  const padL = 52, padR = 20, padT = 24, padB = 38;
+  const pw = W - padL - padR, ph = H - padT - padB;
+
+  const state = getMosfetState(mosfetParams);
+  const { region, Vov, VDS_sat, phiF } = state;
+  const { VGS, VDS, VFB, Na } = mosfetParams;
+  const d = getMosfetDerived(mosfetParams);
+  const { Cox } = d;
+
+  /* ── Surface potential ψs at VGS (analytical quadratic) ── */
+  let psi_s = 0;
+  const Veff_g = VGS - VFB;
+  if (Veff_g > 0.01) {
+    const k_s = Math.sqrt(2 * EPS * QE * Na) / Cox;
+    const u = (-k_s + Math.sqrt(k_s * k_s + 4 * Veff_g)) / 2;
+    psi_s = u * u;
+  } else if (Veff_g < 0) {
+    psi_s = Math.max(Veff_g, -0.5);
+  }
+  // phi_barrier: depth of P-channel potential well below N+ platforms
+  const phi_barrier = Math.max(0, 2 * phiF - psi_s);
+
+  /* ── X structure fractions: N+src | junc | channel | junc | N+drn ── */
+  const srcEnd   = 0.22;
+  const chStart  = 0.30;
+  const chEnd    = 0.70;
+  const drnStart = 0.78;
+  const tPO      = 0.85; // pinch-off position within channel (saturation)
+
+  /* Channel-end potentials (for smooth junction interpolation) */
+  const phi_ch_src = (region === 'cutoff') ? -phi_barrier : 0;
+  const phi_ch_drn = (region === 'cutoff') ? -phi_barrier : -VDS;
+
+  /* ── Y range ── */
+  const phi_min = Math.min(phi_ch_src, phi_ch_drn, -VDS);
+  const yTop = 0.12;
+  const yBot = Math.min(phi_min - 0.12, -0.1);
+  const yRange = yTop - yBot;
+  const phiToY = phi => padT + ph * (1 - (phi - yBot) / yRange);
+
+  /* ── Colors (rgba) ── */
+  const strokeCol = region === 'cutoff'  ? 'rgba(200,50,30,1)'
+                  : region === 'linear'  ? 'rgba(20,140,50,1)'
+                  :                        'rgba(17,85,204,1)';
+  const fillCol   = region === 'cutoff'  ? 'rgba(200,50,30,.1)'
+                  : region === 'linear'  ? 'rgba(20,140,50,.1)'
+                  :                        'rgba(17,85,204,.1)';
+
+  /* ── Cosine-smooth junction helper ── */
+  const cosS = t => (1 - Math.cos(Math.PI * t)) / 2;
+
+  /* ── Profile φ(f), f=0..1 across full plot width ── */
+  function getProfile(f) {
+    if (f <= srcEnd) {
+      return 0; // N+ source platform
+    } else if (f <= chStart) {
+      const t = (f - srcEnd) / (chStart - srcEnd);
+      return 0 + (phi_ch_src - 0) * cosS(t); // junction: src → channel
+    } else if (f <= chEnd) {
+      const t = (f - chStart) / (chEnd - chStart); // 0=src-side, 1=drn-side
+      if (region === 'cutoff') {
+        return -phi_barrier; // flat well
+      } else if (region === 'linear') {
+        const disc = Math.max(0, Vov * Vov - VDS * (2 * Vov - VDS) * t);
+        return -(Vov - Math.sqrt(disc)); // GCA channel potential
+      } else {
+        // saturation: ramp to pinch-off, then steep drop
+        if (t <= tPO) {
+          return -(Vov * (1 - Math.sqrt(Math.max(0, 1 - t / tPO))));
+        }
+        const excess = (t - tPO) / (1 - tPO);
+        return -Vov - (VDS - Vov) * excess;
+      }
+    } else if (f <= drnStart) {
+      const t = (f - chEnd) / (drnStart - chEnd);
+      return phi_ch_drn + (-VDS - phi_ch_drn) * cosS(t); // junction: channel → drn
+    } else {
+      return -VDS; // N+ drain platform
+    }
+  }
+
+  /* ── Grid ── */
+  ctx.strokeStyle = 'rgba(100,120,180,.12)'; ctx.lineWidth = 0.8;
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + i * ph / 4;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
+  }
+
+  /* ── N+ region background shading ── */
+  ctx.fillStyle = 'rgba(60,100,160,.1)';
+  ctx.fillRect(padL, padT, srcEnd * pw, ph);
+  ctx.fillRect(padL + drnStart * pw, padT, (1 - drnStart) * pw, ph);
+  ctx.fillStyle = 'rgba(30,70,140,.55)'; ctx.font = 'bold 8px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('N+', padL + srcEnd * pw / 2, padT + 13);
+  ctx.fillText('N+', padL + (drnStart + (1 - drnStart) / 2) * pw, padT + 13);
+
+  /* ── Reference lines ── */
+  // φ = 0 (source quasi-Fermi level)
+  ctx.strokeStyle = 'rgba(160,100,0,.55)'; ctx.lineWidth = 1.1; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(padL, phiToY(0)); ctx.lineTo(padL + pw, phiToY(0)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#996600'; ctx.font = '8px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('EFs (src)', padL + 3, phiToY(0) - 4);
+
+  // φ = −VDS (drain quasi-Fermi level)
+  if (VDS > 0.05) {
+    ctx.strokeStyle = 'rgba(160,100,0,.3)'; ctx.lineWidth = 1; ctx.setLineDash([4, 5]);
+    ctx.beginPath(); ctx.moveTo(padL, phiToY(-VDS)); ctx.lineTo(padL + pw, phiToY(-VDS)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(150,80,0,.7)'; ctx.font = '8px monospace'; ctx.textAlign = 'left';
+    ctx.fillText('EFs (drn)', padL + 3, phiToY(-VDS) + 10);
+  }
+
+  // φ = −2φF (P-body reference)
+  const phi2F = -2 * phiF;
+  if (phiToY(phi2F) > padT + 2 && phiToY(phi2F) < padT + ph - 2) {
+    ctx.strokeStyle = 'rgba(100,80,180,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(padL, phiToY(phi2F)); ctx.lineTo(padL + pw, phiToY(phi2F)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(80,60,160,.75)'; ctx.font = '8px monospace'; ctx.textAlign = 'right';
+    ctx.fillText('-2φF', padL + pw - 3, phiToY(phi2F) - 3);
+  }
+
+  /* ── Fill: area between φ=0 and profile curve (bathtub shape) ── */
+  const N = 160;
+  ctx.beginPath();
+  ctx.moveTo(padL, phiToY(0));
+  for (let i = 0; i <= N; i++) {
+    ctx.lineTo(padL + (i / N) * pw, phiToY(getProfile(i / N)));
+  }
+  ctx.lineTo(padL + pw, phiToY(0));
+  ctx.closePath();
+  ctx.fillStyle = fillCol;
+  ctx.fill();
+
+  /* ── Stroke: profile curve ── */
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const px = padL + (i / N) * pw;
+    const py = phiToY(getProfile(i / N));
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = strokeCol; ctx.lineWidth = 2.2; ctx.setLineDash([]); ctx.stroke();
+
+  /* ── Barrier annotation (cutoff) ── */
+  if (region === 'cutoff' && phi_barrier > 0.04) {
+    const ax = padL + pw * ((chStart + chEnd) / 2);
+    const wellY = phiToY(-phi_barrier), zeroY = phiToY(0);
+    ctx.strokeStyle = 'rgba(200,50,30,.6)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(ax, zeroY); ctx.lineTo(ax, wellY); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(190,40,20,1)'; ctx.font = 'bold 8.5px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText(`φB = ${phi_barrier.toFixed(2)} V`, ax, wellY + 12);
+  }
+
+  /* ── Pinch-off marker (saturation) ── */
+  if (region === 'saturation') {
+    const pf = chStart + tPO * (chEnd - chStart);
+    const pox = padL + pf * pw;
+    ctx.strokeStyle = 'rgba(200,80,20,.6)'; ctx.lineWidth = 1.3; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(pox, padT + 2); ctx.lineTo(pox, padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#aa3300'; ctx.font = 'bold 8px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('pinch-off', pox, padT + 11);
+  }
+
+  /* ── Axes ── */
+  ctx.strokeStyle = '#334477'; ctx.lineWidth = 1.4; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + ph); ctx.lineTo(padL + pw, padT + ph); ctx.stroke();
+
+  /* ── Labels ── */
+  ctx.fillStyle = '#334477'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillText('Source ── Channel ── Drain', padL + pw / 2, H - 5);
+  ctx.save(); ctx.translate(11, padT + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('φ (V)', 0, 0); ctx.restore();
+
+  ctx.textAlign = 'right'; ctx.font = '7.5px monospace'; ctx.fillStyle = '#445566';
+  for (let i = 0; i <= 4; i++) {
+    const phi = yBot + (i / 4) * yRange;
+    ctx.fillText(phi.toFixed(2), padL - 3, phiToY(phi) + 3);
+  }
+}
+
+function ftFmtID(id) {
+  if (id === 0) return '0';
+  if (id >= 1e-3) return (id * 1e3).toFixed(2) + 'm';
+  if (id >= 1e-6) return (id * 1e6).toFixed(2) + 'μ';
+  return (id * 1e9).toFixed(1) + 'n';
+}
+
+/* ── UI updates ── */
+function updateMosfetBanner() {
+  const el = document.getElementById('mosfetBanner');
+  if (!el) return;
+  const state = getMosfetState(mosfetParams);
+  const { region, VT, Vov, ID } = state;
+  const cfg = {
+    cutoff:     { title: '✖ Cutoff  (VGS ≤ VT)',                          desc: `VGS = ${mosfetParams.VGS.toFixed(2)} V ≤ VT = ${VT.toFixed(3)} V  |  채널 없음, ID = 0`,           bg:'#f8f0f0', border:'rgba(150,50,50,.3)',  color:'#882222' },
+    linear:     { title: '▬ Linear (Triode)  (VDS < VGS − VT)',           desc: `ID = μCox(W/L)[(VGS−VT)VDS − VDS²/2]  =  ${ftFmtID(ID)} A`,                                     bg:'#f0f8f0', border:'rgba(30,140,30,.3)',  color:'#1a6020' },
+    saturation: { title: '⚡ Saturation  (VDS ≥ Vov — Pinch-off at drain)', desc: `ID = ½μCox(W/L)(VGS−VT)²  =  ${ftFmtID(ID)} A  |  Vov = ${Vov.toFixed(3)} V`,                 bg:'#eef2ff', border:'rgba(0,80,200,.3)',   color:'#004499' },
+  };
+  const c = cfg[region];
+  el.style.cssText = `display:block;padding:6px 12px;border-radius:7px;font-size:12px;line-height:1.5;background:${c.bg};border:1px solid ${c.border};color:${c.color};margin-bottom:6px`;
+  el.innerHTML = `<strong>${c.title}</strong><br><span style="color:#334455;font-size:11px">${c.desc}</span>`;
+}
+
+function updateMosfetStatus() {
+  const state = getMosfetState(mosfetParams);
+  const { region, ID, VT, Vov, VDS_sat, Cox, gamma } = state;
+  const k = MU_N * Cox * mosfetParams.WL;
+  const fmtK = v => v >= 1e-3 ? (v*1e3).toFixed(3)+' mA/V²' : (v*1e6).toFixed(2)+' μA/V²';
+
+  const regionLabel = {
+    cutoff:     `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#fdecea;color:#cc2222;font-weight:700;font-size:.82rem">✖ Cutoff</span>`,
+    linear:     `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#eafaf0;color:#1a8030;font-weight:700;font-size:.82rem">▬ Linear (Triode)</span>`,
+    saturation: `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#eef2ff;color:#1144bb;font-weight:700;font-size:.82rem">⚡ Saturation</span>`,
+  }[region];
+
+  const row = (label, val) =>
+    `<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid #e8ecf4">
+      <span style="color:#667">${label}</span>
+      <span style="font-weight:600;color:#1a2540;font-family:monospace">${val}</span>
+    </div>`;
+
+  let html = `<div style="margin-bottom:8px">${regionLabel}</div>`;
+  html += row('V<sub>GS</sub>', mosfetParams.VGS.toFixed(2) + ' V');
+  html += row('V<sub>DS</sub>', mosfetParams.VDS.toFixed(2) + ' V');
+  html += row('V<sub>T</sub>',  VT.toFixed(3) + ' V');
+  if (region !== 'cutoff') {
+    html += row('V<sub>ov</sub> = V<sub>GS</sub>−V<sub>T</sub>', Vov.toFixed(3) + ' V');
+    html += row('V<sub>DS,sat</sub>', VDS_sat.toFixed(3) + ' V');
+    html += row('I<sub>D</sub>', ftFmtID(ID) + ' A');
+  } else {
+    html += row('V<sub>ov</sub>', (mosfetParams.VGS - VT).toFixed(3) + ' V  (< 0)');
+    html += row('I<sub>D</sub>', '0 A');
+  }
+  html += `<div style="margin-top:6px">` + row('k = μC<sub>ox</sub>·(W/L)', fmtK(k)) + `</div>`;
+  html += row('γ (body coeff)', gamma.toFixed(4) + ' V½');
+
+  document.getElementById('mosfetStatusText').innerHTML = html;
+}
+
+function updateMosfetEqs() {
+  const state = getMosfetState(mosfetParams);
+  const { region, ID, VT, Vov, Cox, gamma } = state;
+  const k = MU_N * Cox * mosfetParams.WL;
+  const eq = (h, f, v) => `<div class="eq-block"><div class="eq-head">${h}</div><div class="eq-formula">${f.replace(/\n/g,'<br>')}</div><div class="eq-val">${v.replace(/\n/g,'<br>')}</div></div>`;
+  let html = eq('Threshold Voltage', 'VT = VFB + 2φF + γ√(2φF)\nγ = √(2εqNa)/Cox', `VT = ${VT.toFixed(4)} V\nγ  = ${gamma.toFixed(4)} V^½`);
+  if (region === 'cutoff') {
+    html += eq('Cutoff', 'VGS ≤ VT  →  ID = 0', `VGS = ${mosfetParams.VGS.toFixed(3)} V\nVT  = ${VT.toFixed(3)} V`);
+  } else if (region === 'linear') {
+    html += eq('Linear Region', 'ID = μCox(W/L)[(VGS−VT)VDS\n        − VDS²/2]', `ID = ${ftFmtID(ID)}\nVDSsat = ${state.VDS_sat.toFixed(3)} V`);
+  } else {
+    html += eq('Saturation', 'ID = ½ μCox(W/L)(VGS−VT)²\nVDS ≥ VGS−VT  (pinch-off)', `ID  = ${ftFmtID(ID)}\nVov = ${Vov.toFixed(3)} V`);
+    html += eq("k' · (W/L)", "k = μCox·(W/L)", `k = ${(k * 1e3).toFixed(3)} mA/V²`);
+  }
+  document.getElementById('mosfetEqPanel').innerHTML = html;
+}
+
+/* ── Controls ── */
+function onMosfetSlider() {
+  mosfetParams.VGS = parseFloat(document.getElementById('vgsSlider').value);
+  mosfetParams.VDS = parseFloat(document.getElementById('vdsSlider').value);
+  mosfetParams.Na  = Math.pow(10, parseFloat(document.getElementById('ftNaSlider').value));
+  mosfetParams.tox = parseFloat(document.getElementById('ftToxSlider').value) * 1e-7;
+  mosfetParams.WL  = parseFloat(document.getElementById('wlSlider').value);
+  mosfetParams.VFB = parseFloat(document.getElementById('ftVfbSlider').value);
+  document.getElementById('vgsDisplay').textContent   = mosfetParams.VGS.toFixed(2) + ' V';
+  document.getElementById('vdsDisplay').textContent   = mosfetParams.VDS.toFixed(2) + ' V';
+  document.getElementById('ftNaDisplay').textContent  = '10^' + Math.log10(mosfetParams.Na).toFixed(1) + ' cm⁻³';
+  document.getElementById('ftToxDisplay').textContent = (mosfetParams.tox * 1e7).toFixed(0) + ' nm';
+  document.getElementById('wlDisplay').textContent    = mosfetParams.WL.toFixed(0);
+  document.getElementById('ftVfbDisplay').textContent = mosfetParams.VFB.toFixed(2) + ' V';
+  drawMosfetMain(); drawMosfetGraph(); drawMosfetPot();
+  updateMosfetBanner(); updateMosfetStatus(); updateMosfetEqs();
+}
+
+function drawMosfet() {
+  if (!document.getElementById('mosfetMainCanvas')) return;
+  drawMosfetMain(); drawMosfetGraph(); drawMosfetPot();
+  updateMosfetBanner(); updateMosfetStatus(); updateMosfetEqs();
+}
+
+/* ── Animation loop ── */
+function mosfetBgLoop() {
+  if (!mosfetVisible) return;
+  const state = getMosfetState(mosfetParams);
+  updateMosfetElectrons(state);
+  drawMosfetMain();
+  mosfetBgRafId = requestAnimationFrame(mosfetBgLoop);
+}
+
+/* ── Page switching ── */
+function showMosfet() {
+  document.getElementById('mosfet-sim').style.display = 'none';
+  document.getElementById('mosfet-transistor').style.display = '';
+  mosfetVisible = true;
+  if (!mosfetInited) {
+    mosfetInited = true;
+    const resize = () => {
+      const mC = document.getElementById('mosfetMainCanvas');
+      const gC = document.getElementById('mosfetGraphCanvas');
+      const pC = document.getElementById('mosfetPotCanvas');
+      if (!mC) return;
+      mC.width = mC.parentElement.clientWidth - 2; mC.height = 380;
+      gC.width = gC.parentElement.clientWidth - 2; gC.height = 220;
+      pC.width = gC.width; pC.height = 190;
+      initMosfetElectrons(); drawMosfet();
+    };
+    window.addEventListener('resize', () => { clearTimeout(window._ftRt); window._ftRt = setTimeout(resize, 80); });
+    setTimeout(resize, 30);
+  }
+  initMosfetElectrons(); drawMosfet();
+  if (!mosfetBgRafId) mosfetBgRafId = requestAnimationFrame(mosfetBgLoop);
+}
+
+function showMoscap() {
+  document.getElementById('mosfet-transistor').style.display = 'none';
+  document.getElementById('mosfet-sim').style.display = '';
+  mosfetVisible = false;
+  if (mosfetBgRafId) { cancelAnimationFrame(mosfetBgRafId); mosfetBgRafId = null; }
+  mosVisible = true;
+  if (!mosBgRafId) mosBgRafId = requestAnimationFrame(mosBgLoop);
+}
+</script>
+</body>
+</html>
